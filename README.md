@@ -21,8 +21,10 @@ are trademarks of Amazon.com, Inc. or its affiliates. MediaTek is a trademark of
 
 - A unit whose boot loader starts a boot image you built. A stock unit does not: it only starts
   images Amazon signed. How to get there is not covered here.
-- Docker. The build runs in an arm64 Debian 12 container (`docker/Dockerfile`), natively on an arm64
-  host (an Apple silicon Mac, for example) and under emulation elsewhere, which is much slower.
+- Docker. The build runs in a Debian 12 container for the host's own architecture
+  (`docker/Dockerfile`): on an arm64 host (an Apple silicon Mac, for example) with the native
+  compiler, elsewhere with Debian's aarch64 cross compiler, the same GCC release. Nothing runs under
+  emulation.
 - About 4 GB of disk for each device's kernel tree. It is kept in a Docker volume, not on the host.
 - A network connection the first time: the kernel tarball (about 160 MB) and, for athena, a few
   firmware files from linux-firmware, each checked against its sha256 sum. Every other source the
@@ -34,7 +36,7 @@ are trademarks of Amazon.com, Inc. or its affiliates. MediaTek is a trademark of
     ./build.sh cronos          # artifacts in out/cronos
 
 The first run builds the container image (`linux-amazon-echo-build`) and creates the volume
-(`linux-amazon-echo-src`). A build takes 10 to 30 minutes on a recent arm64 machine. Each run starts
+(`linux-amazon-echo-src`). A build takes 10 to 30 minutes on a recent machine. Each run starts
 from a fresh kernel tree; `KTREE=/src/<device>/linux-7.2.13` reuses the tree of the run before, which
 only rebuilds what changed.
 
