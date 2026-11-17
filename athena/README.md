@@ -66,6 +66,10 @@ puts `cpuidle.off=1` on the command line.
 the unit's panel with `jd936x_id=` on the kernel command line it passes (readable in
 `/proc/cmdline`); its low nibble is the variant: 4 `jd9365-boe`, 5 `jd9365-boe-new`, 6 `ili9881c-boe`,
 7 `jd9365-inx`. Only the ILI9881C and the JD9365 BOE-new panel have been tried on a unit.
+Whichever panel a kernel is built for, `src/panel/panel-athena-select.c` puts the unit's own in
+the device tree at boot (by the boot loader's panel name, else by that nibble), and the backlight's
+PWM period with it: 25 kHz for the JD9365 BOE-new, 2 kHz for the rest. One kernel built with
+`PANEL=jd9365-boe-new` has run both tried panels so (2026-11-17).
 
 The output (`../out/athena` by default):
 
