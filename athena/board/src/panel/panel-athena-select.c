@@ -6,9 +6,14 @@
  * its id as jd936x_id= on the command line; Amazon's kernel picks its driver by that name and the
  * init table by the id's low nibble.
  *
- * The device tree's panel node is the ILI9881C on BOE glass. This sets its compatible to the
- * unit's own screen before the DSI host adds the panel: by LK's name, else by the nibble when only
- * one controller uses it. A screen it can't tell keeps the device tree's.
+ * The device tree's panel node is the ILI9881C on BOE glass, or another of athena's panels where a
+ * build's panel-dts.py pointed it there. This sets its compatible to the unit's own screen before the
+ * DSI host adds the panel: by LK's name, else by the nibble when only one controller uses it. A
+ * screen it can't tell keeps the device tree's.
+ *
+ * It sets the backlight's PWM period to that screen's too (panel-dts.py's PWM_PERIOD_NS): the
+ * JD9365 BOE-new unit's LED driver follows the display PWM only at 25 kHz, the others run at the
+ * device tree's 2 kHz. So one kernel drives every unit, whichever panel it was built for.
  */
 #include <linux/init.h>
 #include <linux/kernel.h>
@@ -48,6 +53,12 @@ static const struct athena_panel athena_panels[] = {
 	ATHENA_JD("inx", 7, "inx"),
 };
 
+/* The backlight's PWM period for a screen, in ns: 25 kHz for the JD9365 BOE-new, else 2 kHz. */
+static u32 athena_pwm_ns(const struct athena_panel *p)
+{
+	return strcmp(p->compat, "amazon,athena-jd9365-boe-new") ? 500000 : 40000;
+}
+
 static int athena_id = -1;
 
 static int __init athena_jd936x_id(char *s)
@@ -72,18 +83,54 @@ static bool athena_tag_names(const char *tag, int len, const char *name)
 	return false;
 }
 
+/* Set the pwm-backlight's period (the third cell of its pwms), where it differs. */
+static void __init athena_set_pwm(u32 ns)
+{
+	struct device_node *bl = of_find_compatible_node(NULL, NULL, "pwm-backlight");
+	struct property *prop;
+	const __be32 *cells;
+	__be32 *v;
+	int len;
+
+	if (!bl)
+		return;
+	cells = of_get_property(bl, "pwms", &len);
+	if (!cells || len != 3 * sizeof(*cells) || be32_to_cpu(cells[2]) == ns)
+		goto out;
+	prop = kzalloc(sizeof(*prop) + len, GFP_KERNEL);
+	if (!prop)
+		goto out;
+	v = (__be32 *)(prop + 1);
+	memcpy(v, cells, len);
+	v[2] = cpu_to_be32(ns);
+	prop->name = "pwms";
+	prop->value = v;
+	prop->length = len;
+	if (of_update_property(bl, prop)) {
+		pr_err("athena panel: could not set %pOF's PWM period\n", bl);
+		kfree(prop);
+	} else {
+		pr_info("athena panel: backlight PWM period %u ns\n", ns);
+	}
+out:
+	of_node_put(bl);
+}
+
 static int __init athena_panel_select(void)
 {
 	const struct athena_panel *want = NULL;
 	struct device_node *np;
 	struct property *prop;
-	const char *tag = NULL;
+	const char *tag = NULL, *cur;
 	char id[12] = "none";
 	int i, len = 0;
 
 	if (!of_machine_is_compatible("amzn,athena"))
 		return 0;
-	np = of_find_compatible_node(NULL, NULL, "amazon,athena-ili9881c-boe");
+	/* The panel node, whichever of athena's panels the device tree names: both controllers' strings. */
+	np = of_find_compatible_node(NULL, NULL, "ilitek,ili9881c");
+	if (!np)
+		np = of_find_compatible_node(NULL, NULL, "jadard,jd9365da-h3");
 	if (!np)
 		return 0;
 
@@ -103,7 +150,8 @@ static int __init athena_panel_select(void)
 		goto out;
 	}
 	pr_info("athena panel: %s (LK %s, jd936x_id %s)\n", want->compat, want->lk_name, id);
-	if (want == &athena_panels[0])
+	athena_set_pwm(athena_pwm_ns(want));
+	if (!of_property_read_string(np, "compatible", &cur) && !strcmp(cur, want->compat))
 		goto out;	/* the device tree's own */
 
 	prop = kzalloc(sizeof(*prop), GFP_KERNEL);
