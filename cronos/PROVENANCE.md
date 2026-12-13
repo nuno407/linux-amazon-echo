@@ -16,7 +16,7 @@ github.com/amazon-oss/android_kernel_amazon_mt76x8-wifi, branch `lineage-18.1`, 
 
 | Input | Source |
 | --- | --- |
-| Linux 7.2.13 | kernel.org, `linux-7.2.13.tar.xz`, sha256 `08e7b0c4f2dd1971f972da274b5e589a98989390ac56acd7a1a5af922363ea6c` |
+| Linux 7.3.8 | kernel.org, `linux-7.3.8.tar.xz`, sha256 `92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec` |
 | Amazon's kernel files the patches and tools port | android_kernel_amazon_mt8163 at the commit above, copied as they are into `../third_party/amazon-mt8163/` with the tree's `COPYING`: `sound/soc/codecs/tlv320aic3101.c` and `.h`, `sound/soc/codecs/tas5805m_mono.h`, `drivers/misc/mediatek/imgsensor/src/mt8163/ov02b10_mipi_raw/ov02bmipiraw_Sensor.c` |
 | The MT7668 Wi-Fi driver | android_kernel_amazon_mt76x8-wifi at the commit above, the files the build uses copied as they are into `../third_party/amazon-mt76x8-wifi/` |
 
@@ -26,7 +26,7 @@ Every copied file, its origin and its sha256 are listed in [../SOURCES.md](../SO
 
 | Patch | Category | Reference |
 | --- | --- | --- |
-| `0000-mt8163-linux-7.2.patch` | public tree | linux-mtk, github.com/bengris32/linux-mtk, branch `mt8163/7.0`, commit `20951722df6ae1f6fecbfcea0a7d585118a06f3f`, GPL-2.0 (device trees GPL-2.0-only OR MIT), copyright notices kept; adapted to the 7.2 sources |
+| `0000-mt8163-linux-7.3.patch` | public tree | linux-mtk, github.com/bengris32/linux-mtk, branch `mt8163/7.0`, commit `20951722df6ae1f6fecbfcea0a7d585118a06f3f`, GPL-2.0 (device trees GPL-2.0-only OR MIT), copyright notices kept; adapted to the 7.2 sources, then to 7.3 (below) |
 | `0001-mt8163-dtsi-thermal-include.patch` | our own | the `dt-bindings/thermal/thermal.h` include `mt8163.dtsi`'s thermal zones need |
 | `0003-phy-mtk-mipi-dsi-mt8163-determine-rate.patch` | our own | mainline 7.2's clock API: `.determine_rate` in place of `.round_rate` |
 | `0004-clk-mt8163-apmixedsys-register-plls-dev.patch` | our own | mainline 7.2's `mtk_clk_register_plls()`, which takes the device |
@@ -49,7 +49,7 @@ Every copied file, its origin and its sha256 are listed in [../SOURCES.md](../SO
 | `0011-mt8163-thermal.sh` | public tree | mainline's `auxadc_thermal.c` set up as `drivers/misc/mediatek/thermal/mt8163/mtk_ts_cpu.c` does: the CPU sensor TS3, the AUXADC channel handed over with `AUXADC_CON1_CLR`/`_SET`, `TS_CON1[5:4]` cleared, `TEMPMSRCTL1`'s 0x10e bits cleared |
 | `0014-mt8163-vcodec.sh`, `mt8163-vcodec.c` | public tree, and our own | the `/dev/Vcodec` ioctl numbers and structures of `drivers/misc/mediatek/videocodec/mt8163/videocodec_kernel_driver.c` and `.h`, in their 32-bit layout, for MediaTek's AP-driven codec libraries (not part of this repository); the rest is mainline's runtime PM, IOMMU and DMA APIs, and `VCODEC_SHIM_ALLOC` is our own |
 | `0015-mt8163-sodi.sh`, `mt8163-sodi.c` | public tree | screen-on deep idle after `drivers/misc/mediatek/base/power/mt8163/mt_spm_internal.c`, `mt_spm_sodi.c`, `mt_cpuidle.c`, `mt_idle.c` and `drivers/misc/mediatek/cirq/mtk_sys_cirq.c` (Copyright 2015 MediaTek Inc., GPL-2.0). The SPM's PCM program `sodi_binary` (`pcm_sodi_v00.04_mt8163_20171227`, 915 words) is the array `mt_spm_sodi.c` carries, word for word. The secure monitor's side of the sequence is from tests on a unit |
-| `wifi/build.sh`, `wifi/patches/` | public tree, and our own | builds android_kernel_amazon_mt76x8-wifi's `module/` with its `configs/cronos.config` out of tree; the patches are our own: the 7.0 and 7.2 kernel APIs, the MAC address from the boot loader's IDME area in the device tree, the radio's temperature through the driver's proc interface, informational messages logged as warnings |
+| `wifi/build.sh`, `wifi/patches/` | public tree, and our own | builds android_kernel_amazon_mt76x8-wifi's `module/` with its `configs/cronos.config` out of tree; the patches are our own: the 7.0, 7.2 and 7.3 kernel APIs, the MAC address from the boot loader's IDME area in the device tree, the radio's temperature through the driver's proc interface, informational messages logged as warnings |
 
 ## Patch 0000 against linux-mtk
 
@@ -71,12 +71,18 @@ to the 7.2.13 file and compared with the 7.2.13 file with 0000 applied.
   unit), which is 1.0 at 10 bits and would be 0.5 at 11; mainline gives the MT8167, the same display
   generation, the same fallback; and with it a color matrix of 1.0 writes 0x400, tested on a unit.
 
+On 7.3.8 (2026-12-13) 0000 is the 7.2.13 patch with the same lines added: 11 of its hunks (in 10 files) add an
+MT8163 entry to a list that 7.3 gave new neighbours (`mediatek,apmixedsys.yaml`, `mediatek,topckgen.yaml`,
+`mediatek,mt6779-keypad.yaml`, `mfd/syscon.yaml`, whose list 7.3 indents further, `mediatek,dsi-phy.yaml`,
+`mediatek,power-controller.yaml`, `phy-mtk-mipi-dsi.c` and `.h`, `pinctrl/mediatek/Kconfig`,
+`mtk-pm-domains.c`), placed at the same point of each list; every other hunk applies unchanged.
+
 Every file 0000 touches is among linux-mtk's changes. (linux-mtk's branch also carries mainline
 changes after 7.0 and drivers for other devices; 0000 takes the MT8163 ones.)
 
 ## Configuration
 
-`config/cronos.config` is our own: options of mainline 7.2 and of the linux-mtk drivers.
+`config/cronos.config` is our own: options of mainline 7.2 (each resolves the same on 7.3.8) and of the linux-mtk drivers.
 `config/drivers.config` enables the board's drivers above.
 
 ## tools/

@@ -18,3 +18,6 @@
 # watchdog, and the unit wedged for good: the lockup detectors panic instead (as does an RCU stall, on
 # pack.py's command line), and panic=5 reboots.
 --enable SOFTLOCKUP_DETECTOR --set-val BOOTPARAM_SOFTLOCKUP_PANIC 1 --enable HARDLOCKUP_DETECTOR --enable BOOTPARAM_HARDLOCKUP_PANIC
+# Linux 7.3's mt8183.dtsi gives the UARTs DMA channels on the APDMA: its driver built in, so the console
+# UART finds them (the image ships no modules; 8250_mtk falls back to PIO without them).
+--enable MTK_UART_APDMA

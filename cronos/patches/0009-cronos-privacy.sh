@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-D=${KDIR:-/src/linux-7.2.13}/drivers/input/misc
+D=${KDIR:-/src/linux-7.3.8}/drivers/input/misc
 cp "$PUB/patches/gpio-privacy-cronos.c" "$D/gpio-privacy-cronos.c"
 grep -q gpio-privacy-cronos "$D/Makefile" || printf '\nobj-$(CONFIG_INPUT_CRONOS_PRIVACY) += gpio-privacy-cronos.o\n' >> "$D/Makefile"
 grep -q INPUT_CRONOS_PRIVACY "$D/Kconfig" || cat >> "$D/Kconfig" <<'K'

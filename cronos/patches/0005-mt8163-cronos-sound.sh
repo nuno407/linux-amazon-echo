@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the cronos sound card (patches/mt8163-cronos.c) into the tree. Idempotent.
 set -e
-S=${KDIR:-/src/linux-7.2.13}/sound/soc/mediatek
+S=${KDIR:-/src/linux-7.3.8}/sound/soc/mediatek
 cp "$PUB"/patches/mt8163-cronos.c $S/mt8163/mt8163-cronos.c
 grep -q mt8163-cronos $S/mt8163/Makefile || cat >> $S/mt8163/Makefile <<'M'
 
@@ -11,7 +11,7 @@ obj-$(CONFIG_SND_SOC_MT8163_CRONOS) += snd-soc-mt8163-cronos.o
 M
 python3 - <<'PY'
 import os, re
-p=os.environ.get('KDIR', '/src/linux-7.2.13')+'/sound/soc/mediatek/Kconfig'; s=open(p).read()
+p=os.environ.get('KDIR', '/src/linux-7.3.8')+'/sound/soc/mediatek/Kconfig'; s=open(p).read()
 anchor='config SND_SOC_MT8173\n'
 add='''config SND_SOC_MT8163_CRONOS
 	tristate "ASoC Audio driver for the Amazon Echo Show 5 (cronos) with TAS5805M"

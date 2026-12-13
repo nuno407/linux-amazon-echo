@@ -1,14 +1,14 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
 #
-# athena/build.sh: build Linux 7.2.13 for the Echo Show 8 2nd gen (athena, MT8183) and pack its boot
+# athena/build.sh: build Linux 7.3.8 for the Echo Show 8 2nd gen (athena, MT8183) and pack its boot
 # image. It runs inside the build container; ../build.sh starts it there. See README.md.
 #
 # Environment:
 #   WORK       work directory: the kernel tree, the staged firmware (default /src/athena)
 #   CACHE      where downloads are kept (default $WORK/cache)
 #   OUT        output directory for the artifacts (default $WORK/out)
-#   KTREE      use this unpacked linux-7.2.13 tree in place instead of a fresh one (every step is
+#   KTREE      use this unpacked linux-7.3.8 tree in place instead of a fresh one (every step is
 #              idempotent, and make rebuilds only what changed)
 #   JOBS       parallel make jobs (default: nproc)
 #   PANEL      the unit's panel, as patches/panel-dts.py names it (default ili9881c-boe)
@@ -27,9 +27,9 @@ PANEL=${PANEL:-ili9881c-boe}
 MCDI_CPUS=${MCDI_CPUS:-0,1,2,3,4,5,6,7}
 [ "$MCDI_CPUS" = off ] && MCDI_CPUS=
 
-KVER=7.2.13
+KVER=7.3.8
 KURL=https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$KVER.tar.xz
-KSHA256=08e7b0c4f2dd1971f972da274b5e589a98989390ac56acd7a1a5af922363ea6c
+KSHA256=92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec
 
 # MT7663 Wi-Fi/Bluetooth firmware and the MT8183 SCP firmware from linux-firmware, pinned. They ship
 # as separate files in the boot image's ramdisk, under MediaTek's license, not linked into the kernel.
@@ -126,7 +126,7 @@ while IFS= read -r step; do
 	(cd "$WORK" && eval "$step") || { echo "series step failed: $step" >&2; exit 1; }
 done < "$SERIES"
 
-# 5. Configuration: the 6.18.56 configuration from the base, with 7.2's new options at their defaults
+# 5. Configuration: the 6.18.56 configuration from the base, with 7.3's new options at their defaults
 cd "$KTREE"
 export KCFLAGS="-fdebug-prefix-map=$KTREE=." KAFLAGS="-fdebug-prefix-map=$KTREE=."
 cp "$BASE/athena_defconfig" .config
@@ -146,7 +146,7 @@ for wants in "${WANT_FILES[@]}"; do
 	done < "$wants"
 done
 grep -qxF "CONFIG_LOCALVERSION=\"$LOCALVERSION\"" .config || { echo "config check failed: LOCALVERSION" >&2; exit 1; }
-# Options the 6.18.56 configuration set that 7.2 dropped or renamed, for review.
+# Options the 6.18.56 configuration set that 7.3 dropped or renamed, for review.
 grep '^CONFIG_' "$BASE/athena_defconfig" | sort > "$WORK/config-6.18.56"
 grep '^CONFIG_' .config | sort > "$WORK/config-$KVER"
 comm -23 "$WORK/config-6.18.56" "$WORK/config-$KVER" > "$OUT/config-dropped.txt" || true

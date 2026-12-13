@@ -1,11 +1,11 @@
 # athena: Echo Show 8, 2nd generation (MediaTek MT8183)
 
-`build.sh` builds Linux 7.2.13 for the Echo Show 8 2nd gen and packs it into the boot image its boot
-loader (MediaTek's LK, "little kernel") starts. `uname -r` says `7.2.13-athena`.
+`build.sh` builds Linux 7.3.8 for the Echo Show 8 2nd gen and packs it into the boot image its boot
+loader (MediaTek's LK, "little kernel") starts. `uname -r` says `7.3.8-athena`.
 
 The build starts from the board files in `board/`, written for Linux 6.18 (see "The board files"
 below): the device tree, the sound card, the panel tables, the 6.18 patches, the configuration and
-the boot image packer. `patches/port-7.2.py` carries those patches over to 7.2, and the other scripts
+the boot image packer. `patches/port-7.3.py` carries those patches over to 7.3, and the other scripts
 in `patches/` add what this build changes. [PROVENANCE.md](PROVENANCE.md) lists where each one
 comes from.
 
@@ -20,7 +20,7 @@ for each build. What those files say, in code and comments, is their authors'.
 - `athena_defconfig`: the 6.18.56 configuration the build starts from;
 - `src/mt8183-athena.c`: the sound card; `src/panel/panel-athena-select.c`: the panel chosen at boot;
 - `patches/0001-*.patch`, `patches/panel/`, `patches/patch-*.py`: the 6.18 patches, which the
-  series applies (some through `patches/port-7.2.py`);
+  series applies (some through `patches/port-7.3.py`);
 - `dsp_slot.py`: the amplifier's tuning slot in the device tree (left empty here);
 - `mkfwcpio.py`, `pack.py`, `check-boot.py`: the firmware ramdisk, the boot image, and its check.
 
@@ -79,7 +79,7 @@ The output (`../out/athena` by default):
 | `Image.gz`, `athena.dtb` | the kernel and the device tree |
 | `ramdisk.cpio.gz` | the ramdisk: firmware files only, and no `/init` |
 | `kernel.config`, `kernel.release` | the configuration and the release string |
-| `config-dropped.txt` | options the 6.18 configuration set that 7.2 no longer has, for review |
+| `config-dropped.txt` | options the 6.18 configuration set that 7.3 no longer has, for review |
 | `SHA256SUMS`, `manifest.json` | sums, and the manifest (`../README.md`) |
 
 `board/check-boot.py` (with `base-patches/0002`) checks the boot image before the build finishes.
@@ -96,17 +96,18 @@ The amplifier's tuning has a slot in the device tree (the base's `dsp_slot.py`),
 specific to the unit's speaker and is not shipped here. An installer may fill the slot from the
 unit's own boot image.
 
-## Carried over to 7.2
+## Carried over to 7.3
 
-`patches/port-7.2.py` runs before the base patches:
+`patches/port-7.3.py` runs before the base patches:
 
 | Step | Why |
 | --- | --- |
-| `jd9365` binding | 7.2's `jadard,jd9365da-h3` binding lists more panels, so `panel/0003` no longer applies. The script adds the five `amazon,athena-jd9365-*` compatibles to the enum itself, and `patch-display.py` then skips 0003. |
-| `jd9365` driver | 7.2's `jadard_panel_desc` points at its mode (`mode_4ln`) where 6.18's held it inline (`mode`). The script applies `panel/0004` and moves its five panel descriptions to the pointer; `patch-display.py` then skips 0004. |
-| `tcs3400` | 7.2's `tcs3472.c` logs through a local `dev` in probe, and its i2c id table uses `.name =`. The script runs `patch-tcs3400.py` with those two spellings translated. |
+| `jd9365` binding | 7.3's `jadard,jd9365da-h3` binding lists more panels, so `panel/0003` no longer applies. The script adds the five `amazon,athena-jd9365-*` compatibles to the enum itself, and `patch-display.py` then skips 0003. |
+| `jd9365` driver | 7.3's `jadard_panel_desc` (since 7.2) points at its mode (`mode_4ln`) where 6.18's held it inline (`mode`). The script applies `panel/0004` and moves its five panel descriptions to the pointer; `patch-display.py` then skips 0004. |
+| `tcs3400` | 7.3's `tcs3472.c` logs through a local `dev` in probe, its i2c id table uses `.name =` (both since 7.2), and it has the wait time: integration times through `TCS3472_ATIME_TO_US`, the event period as the whole cycle, a `sampling_frequency`. The script runs `patch-tcs3400.py` with those spellings translated (leaving out its two event period edits, which the cycle time now covers), then gives 7.3's cycle and wait time the chip's step (2.78 ms on the TCS3400, 12 times that with WLONG) in place of the TCS3472's 2.4 ms. |
+| `tas5805m` | 7.3's `tas5805m.c` locks with `guard(mutex)` and frees the firmware with `__free(firmware)`. The script runs `patch-tas5805m-dsp-slot.py` with those spellings translated, and its own run in the series then finds the driver patched. |
 
-The configuration is the base's `athena_defconfig`, the 6.18 one, with 7.2's new options at their defaults
+The configuration is the base's `athena_defconfig`, the 6.18 one, with 7.3's new options at their defaults
 (`make olddefconfig`) and the changes in `config`. The build checks the options in `config.want`.
 
 ## The JD9365 BOE-new panel

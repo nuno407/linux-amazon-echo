@@ -1,5 +1,5 @@
 check-boot.py: accept pack.py's command line with cpuidle on, and a ramdisk that also carries the SCP
-firmware (mediatek/mt8183/scp.img), which the Linux 7.2 build adds. Our own change.
+firmware (mediatek/mt8183/scp.img), which the Linux 7.3 build adds. Our own change.
 
 --- a/check-boot.py
 +++ b/check-boot.py
@@ -7,7 +7,7 @@ firmware (mediatek/mt8183/scp.img), which the Linux 7.2 build adds. Our own chan
      "mediatek/mt7663pr2h.bin",
      "mediatek/mt7663pr2h_rebb.bin",
  }
-+# The Linux 7.2 build (athena/build.sh) adds the SCP's firmware.
++# The Linux 7.3 build (athena/build.sh) adds the SCP's firmware.
 +RAMDISK_FILES_SCP = RAMDISK_FILES | {"mediatek/mt8183/scp.img"}
  
  

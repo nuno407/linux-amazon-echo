@@ -17,7 +17,7 @@ Anything derived from a vendor's unpublished or proprietary sources is not in th
 
 | Input | Source |
 | --- | --- |
-| Linux 7.2.13 | kernel.org, `linux-7.2.13.tar.xz`, sha256 `08e7b0c4f2dd1971f972da274b5e589a98989390ac56acd7a1a5af922363ea6c` |
+| Linux 7.3.8 | kernel.org, `linux-7.3.8.tar.xz`, sha256 `92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec` |
 | The board files | `board/`, copied as they are; see "The board files" below and [../SOURCES.md](../SOURCES.md) |
 | MT7663 Wi-Fi and Bluetooth firmware, MT8183 SCP firmware | linux-firmware, tag `20260916`, each file pinned by sha256 in `build.sh`; MediaTek's redistribution license `LICENCE.mediatek` |
 
@@ -28,7 +28,7 @@ These files are copied byte for byte from github.com/HuskerMinion/techo5, commit
 Only the files this build uses are copied, at their paths in that directory: the device tree,
 `athena_defconfig`, `src/mt8183-athena.c`, `src/panel/panel-athena-select.c`, `patches/0001`,
 `patches/panel/0001`-`0005`, the `patches/patch-*.py` the series names (and `patch-tcs3400.py`, which
-`patches/port-7.2.py` runs), `dsp_slot.py`, `mkfwcpio.py`, `pack.py` and `check-boot.py`. Their
+`patches/port-7.3.py` runs), `dsp_slot.py`, `mkfwcpio.py`, `pack.py` and `check-boot.py`. Their
 patches and drivers are GPL-2.0 and their device tree GPL-2.0 OR MIT, as their SPDX lines say; the
 rest is MIT. What they say, in code and comments, and where their own parts come from, is their
 authors'.
@@ -42,7 +42,7 @@ authors'.
 
 | Patch | Category | Reference |
 | --- | --- | --- |
-| `port-7.2.py` | our own | carries the base patches to the 7.2 sources: the `jadard,jd9365da-h3` binding and `jadard_panel_desc.mode_4ln` (mainline 7.2), `tcs3472.c` (mainline 7.2) |
+| `port-7.3.py` | our own | carries the base patches to the 7.3 sources: the `jadard,jd9365da-h3` binding and `jadard_panel_desc.mode_4ln` (mainline 7.3), `tcs3472.c` with its wait time (mainline 7.3; the TCS3400's wait step from its own integration step), `tas5805m.c` (mainline 7.3) |
 | `gpu-dts.py` | our own, after mainline | the GPU's supplies as mainline's MT8183 Chromebook boards wire them (`arch/arm64/boot/dts/mediatek/mt8183-kukui.dtsi`, `&gpu`); the power model's coefficient is an estimate in the range of Arm's Mali GPUs of its size |
 | `panel-dts.py` | our own | the panel compatibles and supplies from the base panel patches and the DTS's own comment; the backlight PWM period from a black-box test on a unit |
 | `jd9365-dsi-mode.py` | our own | the mode flags from the MIPI DSI behavior on a unit; the BOE-new line from the DSI registers the boot loader leaves (read on a unit) |
@@ -54,7 +54,7 @@ authors'.
 | `mdp3-mt8183-cros-abi.py` | public tree | the MDP3 and SCP shared structures (`img_ipi_frameparam`, `img_config`) of the ChromeOS 5.10 kernel, chromium.googlesource.com/chromiumos/third_party/kernel, branch `chromeos-5.10`, `drivers/media/platform/mtk-mdp3`, GPL-2.0, which linux-firmware's `scp.img` speaks |
 | `scp-dts.py` | public tree, after mainline | the SCP node of mainline's `mt8183.dtsi`; its memory at 0x50000000 as the kukui boards reserve it (`scp_mem_reserved`, mainline `mt8183-kukui.dtsi` and the ChromeOS 5.10 tree) |
 | `mdp3-mt8183-isp.py` | public tree | the MT8183 ISP (IMGI) operations of the ChromeOS 5.10 kernel's MDP3, `drivers/media/platform/mtk-mdp3/mtk-mdp3-comp.c` (`init_isp`, `config_isp_frame`, `config_isp_subfrm`, `wait_isp_event`), and the direct links' controls of its `drivers/soc/mediatek/mtk-mmsys.c` (`mtk_mmsys_mdp_isp_ctrl`, `mtk_mmsys_mdp_camin_ctrl`), chromium.googlesource.com/chromiumos/third_party/kernel, branch `chromeos-5.10`, commit `2a10c4d4bfa06ab7dee329a57b573333db542584`, GPL-2.0; put back into mainline's mtk-mdp3. Not enabled on its own: the ISP's pass 2 needs a driver and SCP firmware support not in this repository |
-| `mtk-fd.py`, `mtk-fd/` | public tree | the ChromeOS 5.10 kernel's face detector driver, `drivers/media/platform/mtk-isp/fd/mtk_fd_40.c` and `mtk_fd.h` (Copyright 2018 MediaTek Inc., GPL-2.0), same branch and commit, brought to the 7.2 V4L2 API, with an autosuspend delay of our own; the node is that kernel's `arch/arm64/boot/dts/mediatek/mt8183.dtsi`. `CONFIG_VIDEO_MEDIATEK_FD` is not enabled here: on athena the SCP firmware cannot reach the block's registers by itself |
+| `mtk-fd.py`, `mtk-fd/` | public tree | the ChromeOS 5.10 kernel's face detector driver, `drivers/media/platform/mtk-isp/fd/mtk_fd_40.c` and `mtk_fd.h` (Copyright 2018 MediaTek Inc., GPL-2.0), same branch and commit, brought to the 7.3 V4L2 API, with an autosuspend delay of our own; the node is that kernel's `arch/arm64/boot/dts/mediatek/mt8183.dtsi`. `CONFIG_VIDEO_MEDIATEK_FD` is not enabled here: on athena the SCP firmware cannot reach the block's registers by itself |
 | `mdp3-cached-capture.py` | our own | mainline vb2 (`V4L2_MEMORY_FLAG_NON_COHERENT`) and mtk-mdp3 |
 | `mdp3-rgba.py` | our own | mainline mtk-mdp3's format table and `MDP_COLOR_RGBA8888` (`mtk-mdp3-regs.h`) |
 | `wdt-kexec.py` | our own | mainline mtk_wdt and the watchdog core |
@@ -64,4 +64,4 @@ authors'.
 
 ## Configuration
 
-`config` and `config.want` are our own: options of mainline 7.2 and of the drivers above.
+`config` and `config.want` are our own: options of mainline 7.3 and of the drivers above.

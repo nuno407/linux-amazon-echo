@@ -357,13 +357,13 @@ edit("mtk-mdp3-vpu.c", [
 # 4. The mux settings go to MMSYS
 edit("mtk-mdp3-cmdq.c", [
     ("""		set = &ctrl->sets[index];
-		cmdq_pkt_write(&cmd->pkt, set->subsys_id, set->reg, set->value);""",
+		cmdq_pkt_write_subsys(&cmd->pkt, set->subsys_id, set->reg, set->reg, set->value);""",
      """		set = &ctrl->sets[index];
-		cmdq_pkt_write(&cmd->pkt, mdp_mux_subsys(p_id, set), set->reg, set->value);"""),
+		cmdq_pkt_write_subsys(&cmd->pkt, mdp_mux_subsys(p_id, set), set->reg, set->reg, set->value);"""),
     ("""		set = &ctrl->sets[index];
-		cmdq_pkt_write(&cmd->pkt, set->subsys_id, set->reg, 0);""",
+		cmdq_pkt_write_subsys(&cmd->pkt, set->subsys_id, set->reg, set->reg, 0);""",
      """		set = &ctrl->sets[index];
-		cmdq_pkt_write(&cmd->pkt, mdp_mux_subsys(p_id, set), set->reg, 0);"""),
+		cmdq_pkt_write_subsys(&cmd->pkt, mdp_mux_subsys(p_id, set), set->reg, set->reg, 0);"""),
 ])
 p = D + "mtk-mdp3-cmdq.c"
 s = open(p).read()

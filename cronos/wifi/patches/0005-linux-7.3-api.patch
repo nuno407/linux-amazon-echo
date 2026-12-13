@@ -1,0 +1,107 @@
+--- a/os/linux/gl_cfg80211.c
++++ b/os/linux/gl_cfg80211.c
+@@ -2427,7 +2427,7 @@
+ 		DBGLOG(INIT, INFO, "--> %s()\n", __func__);
+ #endif
+ 
+-		*cookie = prGlueInfo->u8Cookie++;
++		/* Linux 7.3: cfg80211 hands the cookie in. */
+ 
+ 		prMsgChnlReq = cnmMemAlloc(prGlueInfo->prAdapter, RAM_TYPE_MSG, sizeof(MSG_REMAIN_ON_CHANNEL_T));
+ 
+@@ -2541,7 +2541,7 @@
+ 		prGlueInfo = (P_GLUE_INFO_T) wiphy_priv(wiphy);
+ 		ASSERT(prGlueInfo);
+ 
+-		*cookie = prGlueInfo->u8Cookie++;
++		/* Linux 7.3: cfg80211 hands the cookie in. */
+ 
+ 		/* Channel & Channel Type & Wait time are ignored. */
+ 		prMsgTxReq = cnmMemAlloc(prGlueInfo->prAdapter, RAM_TYPE_MSG, sizeof(MSG_MGMT_TX_REQUEST_T));
+--- a/os/linux/gl_init.c
++++ b/os/linux/gl_init.c
+@@ -436,12 +436,19 @@
+ 
+ #endif
+ static int mtk_remain_on_channel(struct wiphy *wiphy, struct wireless_dev *wdev,
+-		struct ieee80211_channel *chan, unsigned int duration, u64 *cookie,
++		struct ieee80211_channel *chan, unsigned int duration, u64 cookie,
+ 		const u8 *addr)
+ {
+ 	if (addr && (!wdev->netdev || !ether_addr_equal(addr, wdev->netdev->dev_addr)))
+ 		return -EOPNOTSUPP;
+-	return mtk_cfg80211_remain_on_channel(wiphy, wdev, chan, duration, cookie);
++	return mtk_cfg80211_remain_on_channel(wiphy, wdev, chan, duration, &cookie);
++}
++
++/* Linux 7.3: cfg80211 hands the cookie in, by value. */
++static int mtk_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
++		struct cfg80211_mgmt_tx_params *params, u64 cookie)
++{
++	return mtk_cfg80211_mgmt_tx(wiphy, wdev, params, &cookie);
+ }
+ 
+ static struct cfg80211_ops mtk_wlan_ops = {
+@@ -482,7 +489,7 @@
+ 	/* Action Frame TX/RX */
+ 	.remain_on_channel = mtk_remain_on_channel,
+ 	.cancel_remain_on_channel = mtk_cfg80211_cancel_remain_on_channel,
+-	.mgmt_tx = mtk_cfg80211_mgmt_tx,
++	.mgmt_tx = mtk_mgmt_tx,
+ 	/* .mgmt_tx_cancel_wait        = mtk_cfg80211_mgmt_tx_cancel_wait, */
+ 	.update_mgmt_frame_registrations = mtk_cfg80211_update_mgmt_frame_registrations,
+ 
+--- a/os/linux/gl_p2p.c
++++ b/os/linux/gl_p2p.c
+@@ -173,12 +173,19 @@
+ }
+ 
+ static int mtk_p2p_remain_on_channel(struct wiphy *wiphy, struct wireless_dev *wdev,
+-		struct ieee80211_channel *chan, unsigned int duration, u64 *cookie,
++		struct ieee80211_channel *chan, unsigned int duration, u64 cookie,
+ 		const u8 *addr)
+ {
+ 	if (addr && (!wdev->netdev || !ether_addr_equal(addr, wdev->netdev->dev_addr)))
+ 		return -EOPNOTSUPP;
+-	return mtk_p2p_cfg80211_remain_on_channel(wiphy, wdev, chan, duration, cookie);
++	return mtk_p2p_cfg80211_remain_on_channel(wiphy, wdev, chan, duration, &cookie);
++}
++
++/* Linux 7.3: cfg80211 hands the cookie in, by value. */
++static int mtk_p2p_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
++		struct cfg80211_mgmt_tx_params *params, u64 cookie)
++{
++	return mtk_p2p_cfg80211_mgmt_tx(wiphy, wdev, params, &cookie);
+ }
+ 
+ static int mtk_p2p_wdev_set_mgmt_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+@@ -199,7 +206,7 @@
+ 	.scan = mtk_p2p_cfg80211_scan,
+ 	.remain_on_channel = mtk_p2p_remain_on_channel,
+ 	.cancel_remain_on_channel = mtk_p2p_cfg80211_cancel_remain_on_channel,
+-	.mgmt_tx = mtk_p2p_cfg80211_mgmt_tx,
++	.mgmt_tx = mtk_p2p_mgmt_tx,
+ 	.mgmt_tx_cancel_wait = mtk_p2p_cfg80211_mgmt_tx_cancel_wait,
+ 	.connect = mtk_p2p_cfg80211_connect,
+ 	.disconnect = mtk_p2p_cfg80211_disconnect,
+--- a/os/linux/gl_p2p_cfg80211.c
++++ b/os/linux/gl_p2p_cfg80211.c
+@@ -2027,7 +2027,7 @@
+ 		prGlueInfo = *((P_GLUE_INFO_T *) wiphy_priv(wiphy));
+ 		prGlueP2pDevInfo = prGlueInfo->prP2PDevInfo;
+ 
+-		*cookie = prGlueP2pDevInfo->u8Cookie++;
++		/* Linux 7.3: cfg80211 hands the cookie in. */
+ 
+ 		prMsgChnlReq = cnmMemAlloc(prGlueInfo->prAdapter, RAM_TYPE_MSG, sizeof(MSG_P2P_CHNL_REQUEST_T));
+ 
+@@ -2130,8 +2130,7 @@
+ 				break;
+ 			}
+ 		}
+-		/* The owner of this function please check following line*/
+-		*cookie = prGlueInfo->u8Cookie++;
++		/* Linux 7.3: cfg80211 hands the cookie in. */
+ 
+ 		/* Channel & Channel Type & Wait time are ignored. */
+ 		prMsgTxReq = cnmMemAlloc(prGlueInfo->prAdapter, RAM_TYPE_MSG, sizeof(MSG_P2P_MGMT_TX_REQUEST_T));

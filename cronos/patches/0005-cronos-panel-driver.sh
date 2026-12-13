@@ -1,8 +1,8 @@
 #!/bin/sh
 # Install the cronos panel driver and the board device tree. Idempotent.
 set -e
-P=${KDIR:-/src/linux-7.2.13}/drivers/gpu/drm/panel
-D=${KDIR:-/src/linux-7.2.13}/arch/arm64/boot/dts/mediatek
+P=${KDIR:-/src/linux-7.3.8}/drivers/gpu/drm/panel
+D=${KDIR:-/src/linux-7.3.8}/arch/arm64/boot/dts/mediatek
 cp "$PUB"/patches/panel-amazon-cronos-st7701s.c $P/
 grep -q DRM_PANEL_AMAZON_CRONOS_ST7701S $P/Kconfig || cat >> $P/Kconfig <<'K'
 
