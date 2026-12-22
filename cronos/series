@@ -8,16 +8,19 @@ apply "$PUB/patches/0000-mt8163-linux-7.4.patch"
 apply "$PUB/patches/0001-mt8163-dtsi-thermal-include.patch"
 apply "$PUB/patches/0003-phy-mtk-mipi-dsi-mt8163-determine-rate.patch"
 apply "$PUB/patches/0004-clk-mt8163-apmixedsys-register-plls-dev.patch"
-# The display: taking the boot loader's scanout over, the dither block, and the first frame
+# The display: taking the boot loader's scanout over, the dither block, the first frame, and the boot
+# loader's picture kept readable through the IOMMU
 apply "$PUB/patches/0012-display-handover.patch"
 apply "$PUB/patches/0012-display-dither.patch"
 apply "$PUB/patches/0016-mt8163-display-first-frame.patch"
-# The board: its device tree, the secondary cores, the panel, the sound card, the microphones and their
-# ADC, the amplifier's delays
+sh "$PUB/patches/0017-display-handover-iommu.sh"
+# The board: its device tree, the secondary cores, the panel, the sound card (and the AFE's debugfs
+# directories), the microphones and their ADC, the amplifier's delays
 sh "$PUB/patches/0002-cronos-board-dtsi.sh"
 sh "$PUB/patches/0004-mt8163-mt-boot.sh"
 sh "$PUB/patches/0005-cronos-panel-driver.sh"
 sh "$PUB/patches/0005-mt8163-cronos-sound.sh"
+sh "$PUB/patches/0018-mt8163-afe-debugfs.sh"
 sh "$PUB/patches/0006-amazon-spi-pcm.sh"
 python3 "$PUB/patches/port-aic3101.py" "$AMZ/sound/soc/codecs/tlv320aic3101.c" "$AMZ/sound/soc/codecs/tlv320aic3101.h" "$WORK/codec-work"
 sh "$PUB/patches/0007-tlv320aic3101.sh"

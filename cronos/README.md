@@ -75,3 +75,48 @@ kernel and its Wi-Fi driver, copied into `../third_party/` at pinned commits
   DRM powers the pipeline down, resets the SMI (the memory interface) and the overlay if the device
   tree gives their resets, and enables it again, up to three times. Measured over 160 boots of a unit:
   15 needed it, and all 15 came back in the first cycle, with no false trigger.
+- `0017-display-handover-iommu.sh`, with the `boot-framebuffer` node of
+  `dts/mt8163-amazon-cronos-display.dtsi`: the boot loader's framebuffer (7 MiB at 0x5f900000) is mapped
+  one to one for the overlay when the IOMMU takes it, so the overlay goes on reading the boot loader's
+  picture until the first modeset (below).
+
+## The kernel log
+
+The 7.4 kernel's log had errors and warnings at every boot that had causes in the device tree or a
+driver. These steps remove the causes; no kernel message is silenced:
+
+| Step | The line | Its cause, and what the step does |
+| --- | --- | --- |
+| `0017-display-handover-iommu.sh`, `dts/mt8163-amazon-cronos-display.dtsi` | `mtk-iommu 10205000.iommu: fault type=0x5 iova=0x5fa7a000 pa=0x0 master=0x0(larb=0 port=0) layer=0 read` (ten lines, `mtk_iommu_isr: 117 callbacks suppressed`, and one more some ten seconds later) | The boot loader's picture is scanned out by physical address, and the M4U began translating the overlay a millisecond before the first modeset. Its framebuffer is now mapped one to one for the overlay (`iommu-addresses`), which mtk_iommu learns to honour; `/chosen` gets the `ranges` without which no node in it has an address. Measured on a unit: 23 to 128 IOMMU interrupts a boot before, none after. |
+| `0018-mt8163-afe-debugfs.sh` | `debugfs: '11220000.clock-controller:audio-controller' already exists in 'mt8163-cronos'` | The AFE registers two ASoC components on one device; the second now has a debugfs prefix (`dai:`). |
+| `dts/mt8163-amazon-cronos-board.dtsi` (`&gic`) | `GIC: GICv2 detected, but range too small and irqchip.gicv2_force_probe not set` | linux-mtk's `mt8163.dtsi` gives the GIC-400's CPU interface 4 KiB; it is 8 KiB, with the deactivate register in the second page. The kernel is started in EL2 and now **splits priority drop from deactivation (EOImode 1)**, as on every GIC-400 board that describes the whole interface. |
+| `dts/mt8163-amazon-cronos-board.dtsi` (`&pmic`) | `mt6323-auxadc: Failed to locate of_node [id: -1]`, `mt6323-efuse: Failed to locate of_node [id: -1]` | The PMIC's driver makes a device for its ADC and its efuse, and the PMIC's node had neither. Their drivers are not built: nothing else changes. |
+| `amazon-spi-pcm.c` | `SPI driver amazon-spi-pcm has no spi_device_id for amazon,cronos-audio-fpga` | The driver had only its device tree match; it has the SPI id table too. |
+| `wifi/patches/0007-probe-banners-are-information.patch` | `start mtk_sdio_probe`, `mtk_sdio_probe() done(0)` | The vendor driver's two probe banners, logged as warnings at every boot, are information. The only two messages whose level changes. |
+
+Lines that stay, each with its cause:
+
+- `usb_phy_generic usb_phy_generic.3.auto: dummy supplies not allowed for exclusive requests (id=vbus)`
+  (warning): the MUSB glue registers its generic PHY as a platform device with no node, the PHY driver
+  asks for an optional VBUS regulator with an exclusive get, and the regulator core warns whenever such
+  a request finds nothing. The driver then goes on without one, which is right for a port that is only
+  a device. It is mainline's behaviour for every such PHY, not this board's.
+- `clk: Not disabling unused clocks`, `PM: genpd: Not disabling unused power domains` (warnings): the
+  boot image's command line has `clk_ignore_unused pd_ignore_unused`.
+- `mt76x8_wlan: loading out-of-tree module taints kernel` (warning): the Wi-Fi driver is Amazon's, out of
+  tree.
+- `amazon-spi-pcm spi0.0: FPGA overrun (...)` (error, only while it happens): the microphone FPGA's own
+  report that its FIFO overflowed because a frame was read late; samples were lost. Not seen in the
+  boots this was tested in; it is a fault report and stays one.
+- Information, not faults: `audio-routing not found: using legacy probe` (the card's routes are in its
+  driver, not the device tree); `ASoC: CPU DAI amazon-spi-capture not registered` (the card probed before
+  the FPGA's driver had registered, and is probed again); `mediatek-mipi-tx 10215000.dsi-phy: can't get
+  nvmem_cell_get, ignore it` (no calibration cell is described; the PHY keeps its defaults);
+  `sync_state() pending due to 14010000.dither` and `14011000.ufoe` (mediatek-drm drives those two
+  blocks itself, so no driver ever binds their nodes); `va: disabling`, `vmc: disabling` (two PMIC
+  regulators the boot loader left on and nothing uses, switched off 30 s after boot).
+- `[Firmware Bug]: Kernel image misaligned at boot` appears only when the boot loader (LK) starts the
+  image itself, at 0x40080000; a second-stage loader that places the kernel on a 2 MiB boundary does
+  not bring it.
+- What user space brings on itself: `watchdog: watchdog0: watchdog did not stop!` (a watchdog daemon
+  closing a watchdog started with `nowayout`), wireless extensions.

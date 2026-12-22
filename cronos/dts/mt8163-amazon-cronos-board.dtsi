@@ -412,6 +412,37 @@
 	};
 };
 
+/*
+ * The interrupt controller is a GIC-400, whose CPU interface is 8 KiB: the deactivate register
+ * (GICC_DIR) is at 0x1000 in it. With the 4 KiB linux-mtk's mt8163.dtsi gives, the kernel, started in
+ * EL2 here, could not split priority drop from deactivation and said so ("GICv2 detected, but range
+ * too small and irqchip.gicv2_force_probe not set"). Amazon's mt8163.dtsi has the same 0x10222000 with
+ * 0x1000; the size is the GIC-400's own (ARM DDI 0471, the memory map), as mt8173.dtsi has it.
+ */
+&gic {
+	reg = <0 0x10221000 0 0x1000>,
+	      <0 0x10222000 0 0x2000>,
+	      <0 0x10224000 0 0x2000>,
+	      <0 0x10226000 0 0x2000>;
+};
+
+/*
+ * The MT6323's AUXADC and efuse, which the PMIC's driver makes devices for, as their bindings have
+ * them (mediatek,mt6397.yaml, mediatek,mt6359-auxadc.yaml; arch/arm's mt6323.dtsi has the ADC). Without
+ * the nodes each device was made with no node to go by ("mt6323-auxadc: Failed to locate of_node").
+ * Nothing reads either here: their drivers are not built.
+ */
+&pmic {
+	mt6323_adc: adc {
+		compatible = "mediatek,mt6323-auxadc";
+		#io-channel-cells = <1>;
+	};
+
+	mt6323_efuse: efuse {
+		compatible = "mediatek,mt6323-efuse";
+	};
+};
+
 /* The thermal controller shares the AUXADC analog front end. */
 &auxadc {
 	status = "okay";

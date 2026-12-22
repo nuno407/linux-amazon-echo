@@ -1,0 +1,23 @@
+The SDIO probe's two banners, "start mtk_sdio_probe" and "mtk_sdio_probe() done(0)", report nothing
+wrong: every boot logs both. Logged as information, not as warnings.
+
+--- a/os/linux/hif/sdio/sdio.c
++++ b/os/linux/hif/sdio/sdio.c
+@@ -328,7 +328,7 @@
+ {
+ 	int ret = 0;
+ 	/* int i = 0; */
+-	pr_warn("start mtk_sdio_probe\n");
++	pr_info("start mtk_sdio_probe\n");
+ 
+ 	ASSERT(func);
+ 	ASSERT(id);
+@@ -371,7 +371,7 @@
+ 	}
+ 
+ out:
+-	pr_warn("mtk_sdio_probe() done(%d)\n", ret);
++	pr_info("mtk_sdio_probe() done(%d)\n", ret);
+ 	return ret;
+ }
+ #endif

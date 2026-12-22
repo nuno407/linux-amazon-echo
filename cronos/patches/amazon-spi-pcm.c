@@ -542,11 +542,19 @@ static const struct of_device_id fpga_of_match[] = {
 };
 MODULE_DEVICE_TABLE(of, fpga_of_match);
 
+/* The SPI core's own match, and the module alias, go by the compatible without its vendor. */
+static const struct spi_device_id fpga_spi_ids[] = {
+	{ "cronos-audio-fpga" },
+	{ }
+};
+MODULE_DEVICE_TABLE(spi, fpga_spi_ids);
+
 static struct spi_driver fpga_driver = {
 	.driver = {
 		.name = "amazon-spi-pcm",
 		.of_match_table = fpga_of_match,
 	},
+	.id_table = fpga_spi_ids,
 	.probe = fpga_probe,
 	.remove = fpga_remove,
 };
