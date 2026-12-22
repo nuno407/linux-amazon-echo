@@ -9,8 +9,17 @@
  * Initialization: reset the ADC, hold the FPGA's chip select low while CRESET is released, stream the
  * bitstream (i2s_to_spi_4ch_v208.bin, which tools/extract-fpga-fw.py takes from the stock kernel),
  * read one frame and check the revision byte, then switch the I2S pins on and command I2S mode.
- * Capture: a high-priority work item reads a whole frame every few ms and appends the audio it
+ * Capture: a real-time work item reads a whole frame every few ms and appends the audio it
  * carries to the ring; the FPGA reports overruns and how many frames each read holds.
+ *
+ * The FPGA's FIFO holds 256 frames, 16 ms at 16 kHz, and a read that comes later than that loses
+ * them ("FPGA overrun"). The reader sleeps 6 to 7 ms between reads, so 9 ms of waiting for a CPU is
+ * an overrun. It therefore runs at the kernel's ordinary real-time priority, above the threads that
+ * only ask for the lowest one (sched_set_fifo_low) and may then compute for milliseconds, and on an
+ * unbound workqueue, so the scheduler can give it whichever CPU is free. As a per-CPU work item at
+ * the lowest real-time priority it stayed on the CPU the capture was started on for as long as the
+ * capture ran, behind any thread of its own priority there: a camera driver's, copying a frame for
+ * 15 ms every 0.43 s in a dark room, cost an overrun at every fourth frame.
  */
 #include <linux/delay.h>
 #include <linux/firmware.h>
@@ -131,7 +140,7 @@ static void fpga_read_work(struct work_struct *work)
 	unsigned int iter = 0;
 	int ret;
 
-	sched_set_fifo_low(current);
+	sched_set_fifo(current);
 	f->wr = 0;
 	f->elapsed = 0;
 	f->fpga_overruns = 0;
@@ -202,6 +211,8 @@ delay:
 			prev = ktime_add_us(prev, diff_us);
 		}
 	}
+	/* the worker goes back to its pool as it came: a high-priority one, not a real-time one */
+	sched_set_normal(current, MIN_NICE);
 }
 
 /* ---- PCM ------------------------------------------------------------------------------------ */
@@ -511,7 +522,7 @@ static int fpga_probe(struct spi_device *spi)
 	if (ret)
 		return dev_err_probe(dev, ret, "spi_setup\n");
 
-	f->wq = alloc_workqueue("amazon-spi-pcm", WQ_HIGHPRI | WQ_MEM_RECLAIM | WQ_PERCPU, 1);
+	f->wq = alloc_workqueue("amazon-spi-pcm", WQ_HIGHPRI | WQ_MEM_RECLAIM | WQ_UNBOUND, 1);
 	if (!f->wq)
 		return -ENOMEM;
 	spi_set_drvdata(spi, f);

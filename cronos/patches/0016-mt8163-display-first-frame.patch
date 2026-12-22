@@ -31,18 +31,20 @@ diff -ruN a/drivers/gpu/drm/mediatek/mtk_crtc.c b/drivers/gpu/drm/mediatek/mtk_c
  #include "mtk_drm_drv.h"
  #include "mtk_plane.h"
  
-@@ -71,6 +76,10 @@
+@@ -72,6 +77,12 @@
  	/* lock for config_updating to cmd buffer */
  	spinlock_t			config_lock;
  
 +	/* checks that the first enable, which takes over from the bootloader, starts the pipeline */
 +	struct delayed_work		first_frame_work;
 +	bool				first_enable_done;
++	/* that check found the pipeline completing no frame: no vblank will come */
++	bool				no_frames;
 +
  	struct mtk_ddp_comp		*ddp_comp[];
  };
  
-@@ -131,6 +140,7 @@
+@@ -132,6 +143,7 @@
  	struct mtk_crtc *mtk_crtc = to_mtk_crtc(crtc);
  	int i;
  
@@ -50,7 +52,7 @@ diff -ruN a/drivers/gpu/drm/mediatek/mtk_crtc.c b/drivers/gpu/drm/mediatek/mtk_c
  	mtk_mutex_put(mtk_crtc->mutex);
  #if IS_REACHABLE(CONFIG_MTK_CMDQ)
  	if (mtk_crtc->cmdq_client.chan) {
-@@ -800,6 +810,101 @@
+@@ -797,6 +809,113 @@
  
  	drm_crtc_vblank_on(crtc);
  	mtk_crtc->enabled = true;
@@ -61,6 +63,11 @@ diff -ruN a/drivers/gpu/drm/mediatek/mtk_crtc.c b/drivers/gpu/drm/mediatek/mtk_c
 +	}
 +}
 +
++/*
++ * Whether the pipeline completes frames: two of the overlay's frame interrupts in 100 ms, in which a
++ * running panel gives six. Two, since one can be a frame that was already under way; the second is
++ * a whole frame the display engine has pulled through since.
++ */
 +static bool mtk_crtc_frame_seen(struct mtk_crtc *mtk_crtc)
 +{
 +	struct drm_crtc *crtc = &mtk_crtc->base;
@@ -71,7 +78,7 @@ diff -ruN a/drivers/gpu/drm/mediatek/mtk_crtc.c b/drivers/gpu/drm/mediatek/mtk_c
 +		return true;
 +	count = drm_crtc_vblank_count(crtc);
 +	seen = wait_event_timeout(*drm_crtc_vblank_waitqueue(crtc),
-+				  drm_crtc_vblank_count(crtc) != count,
++				  drm_crtc_vblank_count(crtc) - count >= 2,
 +				  msecs_to_jiffies(100)) > 0;
 +	drm_crtc_vblank_put(crtc);
 +	return seen;
@@ -119,6 +126,12 @@ diff -ruN a/drivers/gpu/drm/mediatek/mtk_crtc.c b/drivers/gpu/drm/mediatek/mtk_c
 +
 +	drm_warn(drm, "[CRTC:%d] no frame after the first enable; powering the pipeline down and up\n",
 +		 crtc->base.id);
++	/*
++	 * The disable below would wait a second for the vblank after which the planes are off, and
++	 * DRM warns, with a backtrace, when none comes: none can, this pipeline completes no
++	 * frame, and the power-down takes the planes with it.
++	 */
++	WRITE_ONCE(mtk_crtc->no_frames, true);
 +	for (try = 1; try <= 3; try++) {
 +		ret = drm_mode_config_helper_suspend(drm);
 +		if (ret) {
@@ -143,6 +156,7 @@ diff -ruN a/drivers/gpu/drm/mediatek/mtk_crtc.c b/drivers/gpu/drm/mediatek/mtk_c
 +			return;
 +		}
 +		if (mtk_crtc->enabled && mtk_crtc_frame_seen(mtk_crtc)) {
++			WRITE_ONCE(mtk_crtc->no_frames, false);
 +			drm_info(drm, "[CRTC:%d] pipeline power-cycled %d time(s): frames running\n",
 +				 crtc->base.id, try);
 +			return;
@@ -152,7 +166,19 @@ diff -ruN a/drivers/gpu/drm/mediatek/mtk_crtc.c b/drivers/gpu/drm/mediatek/mtk_c
  }
  
  static void mtk_crtc_atomic_disable(struct drm_crtc *crtc,
-@@ -1118,6 +1223,7 @@
+@@ -830,8 +949,9 @@
+ 				   mtk_crtc->cmdq_vblank_cnt == 0,
+ 				   msecs_to_jiffies(500));
+ #endif
+-	/* Wait for planes to be disabled */
+-	drm_crtc_wait_one_vblank(crtc);
++	/* Wait for planes to be disabled, unless the pipeline completes no frame (first_frame_work) */
++	if (!READ_ONCE(mtk_crtc->no_frames))
++		drm_crtc_wait_one_vblank(crtc);
+ 
+ 	drm_crtc_vblank_off(crtc);
+ 	mtk_crtc_ddp_hw_fini(mtk_crtc);
+@@ -1127,6 +1247,7 @@
  	drm_crtc_enable_color_mgmt(&mtk_crtc->base, 0, has_ctm, gamma_lut_size);
  	mutex_init(&mtk_crtc->hw_lock);
  	spin_lock_init(&mtk_crtc->config_lock);

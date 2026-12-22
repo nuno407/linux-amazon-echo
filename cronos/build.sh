@@ -41,7 +41,7 @@ DTB_NAME=mt8163-amazon-cronos-v4.1-display
 LOCALVERSION=${LOCALVERSION:--cronos}
 KBUILD_BUILD_USER=${KBUILD_BUILD_USER:-builder}
 KBUILD_BUILD_HOST=${KBUILD_BUILD_HOST:-cronos-build}
-KBUILD_BUILD_TIMESTAMP=${KBUILD_BUILD_TIMESTAMP:-2026-12-22 16:00:00 UTC}
+KBUILD_BUILD_TIMESTAMP=${KBUILD_BUILD_TIMESTAMP:-2026-12-22 23:00:00 UTC}
 KBUILD_BUILD_VERSION=${KBUILD_BUILD_VERSION:-1}
 # wifi_module DIR: build the Wi-Fi module against this kernel into DIR/extra. It goes in after
 # modules_install has run depmod: the root filesystem loads it by path.

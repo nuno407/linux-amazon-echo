@@ -92,6 +92,9 @@ driver. These steps remove the causes; no kernel message is silenced:
 | `dts/mt8163-amazon-cronos-board.dtsi` (`&gic`) | `GIC: GICv2 detected, but range too small and irqchip.gicv2_force_probe not set` | linux-mtk's `mt8163.dtsi` gives the GIC-400's CPU interface 4 KiB; it is 8 KiB, with the deactivate register in the second page. The kernel is started in EL2 and now **splits priority drop from deactivation (EOImode 1)**, as on every GIC-400 board that describes the whole interface. |
 | `dts/mt8163-amazon-cronos-board.dtsi` (`&pmic`) | `mt6323-auxadc: Failed to locate of_node [id: -1]`, `mt6323-efuse: Failed to locate of_node [id: -1]` | The PMIC's driver makes a device for its ADC and its efuse, and the PMIC's node had neither. Their drivers are not built: nothing else changes. |
 | `amazon-spi-pcm.c` | `SPI driver amazon-spi-pcm has no spi_device_id for amazon,cronos-audio-fpga` | The driver had only its device tree match; it has the SPI id table too. |
+| `0016-mt8163-display-first-frame.patch` | `WARNING: drivers/gpu/drm/drm_vblank.c:1332 at drm_crtc_wait_one_vblank`, `[drm] vblank wait timed out on crtc 0`, with a backtrace through `mtk_crtc_first_frame_work`, at each boot where the first frame never completes | The recovery powers the pipeline down, and the CRTC's disable waits for the vblank after which the planes are off: a second's timeout and DRM's warning, since the pipeline it is recovering completes no frame. The recovery now says so (`no_frames`) and the disable does not wait for a vblank that cannot come; any other disable waits as before. The call and the warning are the same in 7.2.13, 7.3.8 and 7.4, so every recovery logged it. The recovery's own check now wants two frame interrupts in 100 ms, not one. |
+| `amazon-spi-pcm.c` | `amazon-spi-pcm spi0.0: FPGA overrun (12714), frames 256, mode 2` (thousands in a night) | The FPGA's FIFO holds 16 ms of audio and the reader, a per-CPU work item at the lowest real-time priority, stayed on the CPU the capture was started on, behind any thread of the same priority: a camera driver's, copying a frame for 15 ms at each frame, cost an overrun at every fourth frame of a dark room's 0.43 s exposures (the intervals between the logged overruns are multiples of that, on 7.2.13, 7.3.8 and 7.4 alike). The reader is now an unbound work item at the ordinary real-time priority (`sched_set_fifo`), and gives the priority back when the capture stops. |
+| `config/cronos.config` | `/dev/mem` readable and writable over the kernel's RAM (no line of the kernel's; a user-space check reports it) | `CONFIG_STRICT_DEVMEM=y`, as on athena: `/dev/mem` no longer maps system RAM. `CONFIG_IO_STRICT_DEVMEM` stays off, so device registers can still be read for research. |
 | `wifi/patches/0007-probe-banners-are-information.patch` | `start mtk_sdio_probe`, `mtk_sdio_probe() done(0)` | The vendor driver's two probe banners, logged as warnings at every boot, are information. The only two messages whose level changes. |
 
 Lines that stay, each with its cause:
@@ -106,8 +109,8 @@ Lines that stay, each with its cause:
 - `mt76x8_wlan: loading out-of-tree module taints kernel` (warning): the Wi-Fi driver is Amazon's, out of
   tree.
 - `amazon-spi-pcm spi0.0: FPGA overrun (...)` (error, only while it happens): the microphone FPGA's own
-  report that its FIFO overflowed because a frame was read late; samples were lost. Not seen in the
-  boots this was tested in; it is a fault report and stays one.
+  report that its FIFO overflowed because a frame was read late; samples were lost. Its known cause is
+  in the table above; it is a fault report and stays one.
 - Information, not faults: `audio-routing not found: using legacy probe` (the card's routes are in its
   driver, not the device tree); `ASoC: CPU DAI amazon-spi-capture not registered` (the card probed before
   the FPGA's driver had registered, and is probed again); `mediatek-mipi-tx 10215000.dsi-phy: can't get
