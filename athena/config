@@ -21,3 +21,7 @@
 # Linux 7.3's mt8183.dtsi gives the UARTs DMA channels on the APDMA: its driver built in, so the console
 # UART finds them (the image ships no modules; 8250_mtk falls back to PIO without them).
 --enable MTK_UART_APDMA
+# Not this board's: the MT8183's cores cannot run as a Realm guest (no RME; 7.4 turns RSI on by default,
+# and the firmware's answer to its version call was logged as an error), and the efuse the SoC
+# information driver identifies the chip by reads as zeros here (the secure firmware keeps it from Linux).
+--disable ARM_RMM_RSI --disable MTK_SOCINFO

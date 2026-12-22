@@ -172,3 +172,29 @@ core that took mainline's PSCI idle state never woke. `patches/mcdi.py` adds `at
 keeps the list as Amazon's MT8183 kernel does (PROVENANCE.md), and with it every core takes mainline's
 CPU-level and cluster-level idle states. If the SSPM's MCDI task does not answer at boot, cpuidle is
 turned off and the cores idle in WFI.
+
+## The kernel log
+
+The 7.4 kernel's log had errors and warnings at every boot that had causes in the device tree, the
+configuration or a driver. These steps remove the causes; no message is silenced:
+
+| Step | The line | Its cause, and what the step does |
+| --- | --- | --- |
+| `config` (`ARM_RMM_RSI` off) | `RME: RMM doesn't support RSI version 1.0. Supported range: 0.0-0.0` | 7.4 asks the firmware whether the kernel runs as a Realm guest; the MT8183's cores have no RME and its TF-A answers the call with an error of its own. The option has no use on this SoC. |
+| `config` (`MTK_SOCINFO` off) | `mtk-socinfo mtk-socinfo.0.auto: error -ENOENT: Failed to get socinfo data` | The driver identifies the chip by two efuse words that read as zeros here (the secure firmware keeps the efuse from Linux), and mainline's efuse driver registers its device whatever the device tree says. |
+| `display-handover.py` | `mtk-iommu 10205000.iommu: fault type=0x5 iova=0xbe...` (ten lines) | The boot loader's picture is scanned out by physical address, and the M4U began translating the overlay before the first modeset. Its framebuffer is now mapped one to one for the overlay (`iommu-addresses`), which mtk_iommu learns to honour. |
+| `mtk-ovl-irq-off.py` | `[drm] *ERROR* mtk_crtc 0 CMDQ execute command timeout!` | The boot loader leaves the second overlay's frame interrupt on, so the CRTC saw two vblanks a frame and gave a plane update a frame and a half. The overlays start with their interrupts off, as mainline's RDMAs do. **The vblank rate DRM reports halves, to the panel's real one.** |
+| `mmc-pwrseq-no-sdio-reset.py` | `mtk-msdc 11240000.mmc: msdc_track_cmd_data: cmd=52 ...` (two lines) | The MMC core's SDIO reset command, sent to a Wi-Fi chip its power sequence has just reset and which answers nothing before CMD5. |
+| `scp-dts.py` | `mtk-mdp3 14001000.dma-controller0: can't get SCP node` | The MDP3's node had no `mediatek,scp`, which the driver asks for before it looks the SCP up by its compatible. |
+| `mt8183-afe-debugfs.py` | `debugfs: '11220000.clock-controller:audio-controller' already exists in 'mt8183_athena'` | The AFE registers two ASoC components on one device; the second now has a debugfs prefix (`dai:`). |
+| `tlv320adcx140-sparse-cache.py` | `tlv320adcx140-codec 4-004c: using zero-initialized flat cache, this may cause unexpected behavior` | The codec's register cache held zeros for two registers it has no defaults for, and wrote them to the chip at the first power-up. |
+| `supplies-dts.py` | `supply avdd/iovdd/iovcc not found, using dummy regulator` | The microphone ADC's and the touch controller's rails, which nothing on the board switches, are named as always-on fixed regulators with no enable line. |
+
+Lines that stay, each with a cause outside this kernel: `KASLR disabled due to lack of seed` (the boot
+loader passes no `kaslr-seed`); `clk: Not disabling unused clocks`, `PM: genpd: Not disabling unused
+power domains` and `regulator: Not disabling unused regulators` (the command line's `*_ignore_unused`,
+see "The boot image"); `Direct firmware load for regulatory.db failed` (cfg80211 is built in and asks
+before a root file system is mounted; the ramdisk carries the MediaTek firmware only, and user space
+sets the regulatory domain); and whatever user space brings on itself (a watchdog daemon closing a
+watchdog that cannot stop, wireless extensions).
+

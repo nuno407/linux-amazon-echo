@@ -14,6 +14,10 @@ That firmware maps its DRAM at the AP's 0x50000000 (kukui's scp_mem_reserved, 41
 put back at the same place. It is plain RAM here: LK loads the kernel at 0x40200000, the tags at
 0x54000000 and the ramdisk at 0x55000000, and reserves nothing below 0x54400000. The SCP's UART pins
 (kukui's scp_pins, GPIO110/112) are not claimed: nothing on athena listens there.
+
+The MDP3's first node gets the `mediatek,scp` its binding has (mediatek,mdp3-rdma.yaml) and mt8183.dtsi
+leaves out: mtk-mdp3 asks for it first (scp_get, which logs "can't get SCP node" at error level
+without it) and only then looks the SCP up by its compatible.
 Idempotent.
 """
 import sys
@@ -32,6 +36,11 @@ ON = """&scp {
 		compatible = "google,cros-ec-rpmsg";
 		mediatek,rpmsg-name = "cros-ec-rpmsg";
 	};
+};
+
+/* The MDP3 plans on the SCP (its binding's mediatek,scp, which mt8183.dtsi leaves out) */
+&{/soc/dma-controller0@14001000} {
+	mediatek,scp = <&scp>;
 };"""
 POOL_AFTER = "\t\tafe_dma_mem: audio-dma-pool@60000000 {"
 POOL = """\t\t/* The SCP firmware's DRAM, where it expects it (scp-dts.py) */
