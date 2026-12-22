@@ -6,7 +6,7 @@
 # blob carrying one would land as a real (harmless but useless, and the intended delay lost)
 # register write. Teach it the same convention.
 set -e
-p=${KDIR:-/src/linux-7.3.8}/sound/soc/codecs/tas5805m.c
+p=${KDIR:-/src/linux-7.4}/sound/soc/codecs/tas5805m.c
 grep -q 'TAS5805M_CFG_DELAY' $p && exit 0
 python3 - "$p" <<'PY'
 import sys

@@ -1,11 +1,11 @@
 # athena: Echo Show 8, 2nd generation (MediaTek MT8183)
 
-`build.sh` builds Linux 7.3.8 for the Echo Show 8 2nd gen and packs it into the boot image its boot
-loader (MediaTek's LK, "little kernel") starts. `uname -r` says `7.3.8-athena`.
+`build.sh` builds Linux 7.4 for the Echo Show 8 2nd gen and packs it into the boot image its boot
+loader (MediaTek's LK, "little kernel") starts. `uname -r` says `7.4.0-athena`.
 
 The build starts from the board files in `board/`, written for Linux 6.18 (see "The board files"
 below): the device tree, the sound card, the panel tables, the 6.18 patches, the configuration and
-the boot image packer. `patches/port-7.3.py` carries those patches over to 7.3, and the other scripts
+the boot image packer. `patches/port-7.4.py` carries those patches over to 7.4, and the other scripts
 in `patches/` add what this build changes. [PROVENANCE.md](PROVENANCE.md) lists where each one
 comes from.
 
@@ -20,7 +20,7 @@ for each build. What those files say, in code and comments, is their authors'.
 - `athena_defconfig`: the 6.18.56 configuration the build starts from;
 - `src/mt8183-athena.c`: the sound card; `src/panel/panel-athena-select.c`: the panel chosen at boot;
 - `patches/0001-*.patch`, `patches/panel/`, `patches/patch-*.py`: the 6.18 patches, which the
-  series applies (some through `patches/port-7.3.py`);
+  series applies (some through `patches/port-7.4.py`);
 - `dsp_slot.py`: the amplifier's tuning slot in the device tree (left empty here);
 - `mkfwcpio.py`, `pack.py`, `check-boot.py`: the firmware ramdisk, the boot image, and its check.
 
@@ -79,7 +79,7 @@ The output (`../out/athena` by default):
 | `Image.gz`, `athena.dtb` | the kernel and the device tree |
 | `ramdisk.cpio.gz` | the ramdisk: firmware files only, and no `/init` |
 | `kernel.config`, `kernel.release` | the configuration and the release string |
-| `config-dropped.txt` | options the 6.18 configuration set that 7.3 no longer has, for review |
+| `config-dropped.txt` | options the 6.18 configuration set that 7.4 no longer has, for review |
 | `SHA256SUMS`, `manifest.json` | sums, and the manifest (`../README.md`) |
 
 `board/check-boot.py` (with `base-patches/0002`) checks the boot image before the build finishes.
@@ -96,18 +96,18 @@ The amplifier's tuning has a slot in the device tree (the base's `dsp_slot.py`),
 specific to the unit's speaker and is not shipped here. An installer may fill the slot from the
 unit's own boot image.
 
-## Carried over to 7.3
+## Carried over to 7.4
 
-`patches/port-7.3.py` runs before the base patches:
+`patches/port-7.4.py` runs before the base patches:
 
 | Step | Why |
 | --- | --- |
-| `jd9365` binding | 7.3's `jadard,jd9365da-h3` binding lists more panels, so `panel/0003` no longer applies. The script adds the five `amazon,athena-jd9365-*` compatibles to the enum itself, and `patch-display.py` then skips 0003. |
-| `jd9365` driver | 7.3's `jadard_panel_desc` (since 7.2) points at its mode (`mode_4ln`) where 6.18's held it inline (`mode`). The script applies `panel/0004` and moves its five panel descriptions to the pointer; `patch-display.py` then skips 0004. |
-| `tcs3400` | 7.3's `tcs3472.c` logs through a local `dev` in probe, its i2c id table uses `.name =` (both since 7.2), and it has the wait time: integration times through `TCS3472_ATIME_TO_US`, the event period as the whole cycle, a `sampling_frequency`. The script runs `patch-tcs3400.py` with those spellings translated (leaving out its two event period edits, which the cycle time now covers), then gives 7.3's cycle and wait time the chip's step (2.78 ms on the TCS3400, 12 times that with WLONG) in place of the TCS3472's 2.4 ms. |
-| `tas5805m` | 7.3's `tas5805m.c` locks with `guard(mutex)` and frees the firmware with `__free(firmware)`. The script runs `patch-tas5805m-dsp-slot.py` with those spellings translated, and its own run in the series then finds the driver patched. |
+| `jd9365` binding | 7.4's `jadard,jd9365da-h3` binding lists more panels, so `panel/0003` no longer applies. The script adds the five `amazon,athena-jd9365-*` compatibles to the enum itself, and `patch-display.py` then skips 0003. |
+| `jd9365` driver | 7.4's `jadard_panel_desc` (since 7.2) points at its mode (`mode_4ln`) where 6.18's held it inline (`mode`). The script applies `panel/0004` and moves its five panel descriptions to the pointer; `patch-display.py` then skips 0004. |
+| `tcs3400` | 7.4's `tcs3472.c` logs through a local `dev` in probe, its i2c id table uses `.name =` (both since 7.2), and it has the wait time (since 7.3): integration times through `TCS3472_ATIME_TO_US`, the event period as the whole cycle, a `sampling_frequency`. The script runs `patch-tcs3400.py` with those spellings translated (leaving out its two event period edits, which the cycle time now covers), then gives the cycle and wait time the chip's step (2.78 ms on the TCS3400, 12 times that with WLONG) in place of the TCS3472's 2.4 ms. |
+| `tas5805m` | 7.4's `tas5805m.c` (since 7.3) locks with `guard(mutex)` and frees the firmware with `__free(firmware)`. The script runs `patch-tas5805m-dsp-slot.py` with those spellings translated, and its own run in the series then finds the driver patched. |
 
-The configuration is the base's `athena_defconfig`, the 6.18 one, with 7.3's new options at their defaults
+The configuration is the base's `athena_defconfig`, the 6.18 one, with 7.4's new options at their defaults
 (`make olddefconfig`) and the changes in `config`. The build checks the options in `config.want`.
 
 ## The JD9365 BOE-new panel
@@ -120,6 +120,11 @@ It took four changes, each found on a unit with that panel:
 | `mtk-dsi-cmd-clock-lp.py` | mediatek-dsi's clock lane stays in LP (low power) while commands go out, and runs continuously for video | the table takes at some boots only, or the picture flickers |
 | `jd9365-dsi-mode.py` (the line) | the boot loader's line: 478 Mbps a lane, HSA/HBP/HFP 56/110/235 bytes (22/32/108-pixel porches at 79.68 MHz) | 415 Mbps and a 34-byte front porch: the picture moved and flickered |
 | `panel-dts.py` (backlight) | the display PWM at 25 kHz (a 40 us period) in place of the device tree's 2 kHz | 4% and 100% duty looked the same |
+
+Since 7.4 mainline's mediatek-dsi itself leaves the clock lane's high-speed transmitter off until video
+starts for a panel with `MIPI_DSI_MODE_LPM`, and turns it on after it has set the video mode (7.3 turned
+it on before the panel's table went out). `mtk-dsi-cmd-clock-lp.py` still sets `HSTX_CKLP_EN` for the
+commands and clears it for video, ahead of mainline's step. Not yet tried on a unit on 7.4.
 
 The boot loader's line was read from the DSI and MIPI TX registers it leaves running when the kernel
 starts (`patches/mtk-dsi-dump-boot-regs.py`, a diagnostic, not part of the build).

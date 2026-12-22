@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the ported TLV320AIC3101 ADC codec driver (codec-work/, from patches/port-aic3101.py). Idempotent.
 set -e
-S=${KDIR:-/src/linux-7.3.8}/sound/soc/codecs
+S=${KDIR:-/src/linux-7.4}/sound/soc/codecs
 cp "$WORK"/codec-work/tlv320aic3101.c "$WORK"/codec-work/tlv320aic3101.h $S/
 grep -q tlv320aic3101 $S/Makefile || cat >> $S/Makefile <<'M'
 
@@ -11,7 +11,7 @@ obj-$(CONFIG_SND_SOC_TLV320AIC3101) += snd-soc-tlv320aic3101.o
 M
 grep -q SND_SOC_TLV320AIC3101 $S/Kconfig || python3 - <<'PY'
 import os
-p=os.environ.get('KDIR', '/src/linux-7.3.8')+'/sound/soc/codecs/Kconfig'; s=open(p).read()
+p=os.environ.get('KDIR', '/src/linux-7.4')+'/sound/soc/codecs/Kconfig'; s=open(p).read()
 anchor='config SND_SOC_TLV320AIC31XX\n'
 add='''config SND_SOC_TLV320AIC3101
 	tristate "Texas Instruments TLV320AIC3101 ADC (Amazon Echo Show 5)"

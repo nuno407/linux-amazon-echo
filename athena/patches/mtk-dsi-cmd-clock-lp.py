@@ -16,6 +16,12 @@ So the lanes come up with HSTX_CKLP_EN set, and mtk_output_dsi_enable clears it 
 unless the panel asks for a non-continuous clock (athena's ILI9881C does, and is unchanged). Each
 power-on writes DSI_TXRX_CTRL again (mtk_dsi_lane_ready), so every prepare sends its table with the
 clock in LP. This kernel is built for athena only.
+
+Since 7.4 mainline itself leaves the clock lane's HS transmitter off (mtk_dsi_clk_hs_mode) until
+mtk_output_dsi_enable for a panel with MIPI_DSI_MODE_LPM, which athena's panels all have, and turns
+it on there, after mtk_dsi_set_mode: the table goes out with the clock lane in LP either way.
+HSTX_CKLP_EN is still mainline's from MIPI_DSI_CLOCK_NON_CONTINUOUS alone, so this script's change
+stays: it is cleared here before mainline starts the clock lane for video.
 Idempotent.
 """
 import os
@@ -31,6 +37,8 @@ ENABLE_OLD = """\tif (dsi->enabled)
 \t\treturn;
 
 \tmtk_dsi_set_mode(dsi);
+\tif (dsi->mode_flags & MIPI_DSI_MODE_LPM)
+\t\tmtk_dsi_clk_hs_mode(dsi, 1);
 \tmtk_dsi_start(dsi);
 """
 ENABLE_NEW = """\tif (dsi->enabled)
@@ -39,6 +47,8 @@ ENABLE_NEW = """\tif (dsi->enabled)
 \tif (!(dsi->mode_flags & MIPI_DSI_CLOCK_NON_CONTINUOUS))
 \t\tmtk_dsi_mask(dsi, DSI_TXRX_CTRL, HSTX_CKLP_EN, 0);
 \tmtk_dsi_set_mode(dsi);
+\tif (dsi->mode_flags & MIPI_DSI_MODE_LPM)
+\t\tmtk_dsi_clk_hs_mode(dsi, 1);
 \tmtk_dsi_start(dsi);
 """
 PARTS = ((RXTX_OLD, RXTX_NEW), (ENABLE_OLD, ENABLE_NEW))

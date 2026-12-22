@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the microphone FPGA SPI capture driver (patches/amazon-spi-pcm.c). Idempotent.
 set -e
-S=${KDIR:-/src/linux-7.3.8}/sound/soc/mediatek
+S=${KDIR:-/src/linux-7.4}/sound/soc/mediatek
 cp "$PUB"/patches/amazon-spi-pcm.c $S/mt8163/amazon-spi-pcm.c
 grep -q amazon-spi-pcm $S/mt8163/Makefile || cat >> $S/mt8163/Makefile <<'M'
 
@@ -11,7 +11,7 @@ obj-$(CONFIG_SND_SOC_AMAZON_SPI_PCM) += snd-soc-amazon-spi-pcm.o
 M
 grep -q SND_SOC_AMAZON_SPI_PCM $S/Kconfig || python3 - <<'PY'
 import os
-p=os.environ.get('KDIR', '/src/linux-7.3.8')+'/sound/soc/mediatek/Kconfig'; s=open(p).read()
+p=os.environ.get('KDIR', '/src/linux-7.4')+'/sound/soc/mediatek/Kconfig'; s=open(p).read()
 anchor='config SND_SOC_MT8173\n'
 add='''config SND_SOC_AMAZON_SPI_PCM
 	tristate "Amazon Echo Show 5 microphone FPGA on SPI"

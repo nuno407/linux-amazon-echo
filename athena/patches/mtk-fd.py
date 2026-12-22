@@ -5,7 +5,7 @@
     mtk-fd.py KTREE DTS
 
 patches/mtk-fd/ is the ChromeOS 5.10 kernel's mtk-isp/fd driver (mtk_fd_40.c, mtk_fd.h), brought to
-7.3: a V4L2 memory-to-memory device (/dev/video* "mtk-fd-4.0") that takes a YUV picture and gives back
+7.4: a V4L2 memory-to-memory device (/dev/video* "mtk-fd-4.0") that takes a YUV picture and gives back
 the faces in it. The SCP plans each detection and programs the FDVT. On athena the SCP's firmware
 cannot reach the FDVT's registers itself, so the driver only works with an SCP firmware and an AP-side
 helper that make those accesses for it, which are not part of this repository; the configuration does

@@ -4,7 +4,7 @@ set -eu
 python3 - <<'PY'
 import os
 from pathlib import Path
-k = Path(os.environ.get('KDIR', '/src/linux-7.3.8'))
+k = Path(os.environ.get('KDIR', '/src/linux-7.4'))
 
 # The MMC core finds out what is on a host by trying SDIO, SD and MMC in turn, and the commands for
 # the kinds that are not there fail by design. Warn about failed commands only once a card is known.

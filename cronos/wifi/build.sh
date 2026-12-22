@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 #
-# Build Amazon's MT7668 Wi-Fi driver (gen4, out of tree) against the configured Linux 7.3 kernel.
+# Build Amazon's MT7668 Wi-Fi driver (gen4, out of tree) against the configured Linux 7.4 kernel.
 # Sources: Amazon's tree as copied into ../../third_party/amazon-mt76x8-wifi (../../SOURCES.md), with
 # the patches in patches/ applied in order.
 #   wifi/build.sh SRC KERNEL_OBJ_DIR BUILD_DIR OUT_KO

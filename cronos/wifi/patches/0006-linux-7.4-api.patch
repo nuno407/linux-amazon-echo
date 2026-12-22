@@ -1,0 +1,107 @@
+--- a/os/linux/gl_init.c
++++ b/os/linux/gl_init.c
+@@ -373,28 +373,29 @@
+ };
+ 
+ /* cfg80211 supplies wireless_dev for key and station operations. */
++/* Linux 7.4: cfg80211 hands the key's type in, where it said whether the key is pairwise. */
+ static int mtk_wdev_add_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+-		int link_id, u8 key_index, bool pairwise, const u8 *mac_addr, struct key_params *params)
++		int link_id, u8 key_index, enum nl80211_key_type type, const u8 *mac_addr, struct key_params *params)
+ {
+ 	if (!wdev->netdev)
+ 		return -EOPNOTSUPP;
+-	return mtk_cfg80211_add_key(wiphy, wdev->netdev, link_id, key_index, pairwise, mac_addr, params);
++	return mtk_cfg80211_add_key(wiphy, wdev->netdev, link_id, key_index, type == NL80211_KEYTYPE_PAIRWISE, mac_addr, params);
+ }
+ 
+ static int mtk_wdev_get_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+-		int link_id, u8 key_index, bool pairwise, const u8 *mac_addr, void *cookie, void (*callback)(void *, struct key_params *))
++		int link_id, u8 key_index, enum nl80211_key_type type, const u8 *mac_addr, void *cookie, void (*callback)(void *, struct key_params *))
+ {
+ 	if (!wdev->netdev)
+ 		return -EOPNOTSUPP;
+-	return mtk_cfg80211_get_key(wiphy, wdev->netdev, link_id, key_index, pairwise, mac_addr, cookie, callback);
++	return mtk_cfg80211_get_key(wiphy, wdev->netdev, link_id, key_index, type == NL80211_KEYTYPE_PAIRWISE, mac_addr, cookie, callback);
+ }
+ 
+ static int mtk_wdev_del_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+-		int link_id, u8 key_index, bool pairwise, const u8 *mac_addr)
++		int link_id, u8 key_index, enum nl80211_key_type type, const u8 *mac_addr)
+ {
+ 	if (!wdev->netdev)
+ 		return -EOPNOTSUPP;
+-	return mtk_cfg80211_del_key(wiphy, wdev->netdev, link_id, key_index, pairwise, mac_addr);
++	return mtk_cfg80211_del_key(wiphy, wdev->netdev, link_id, key_index, type == NL80211_KEYTYPE_PAIRWISE, mac_addr);
+ }
+ 
+ static int mtk_wdev_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+@@ -1753,7 +1754,9 @@
+ 	.ndo_stop = wlanStop,
+ 	.ndo_set_rx_mode = wlanSetMulticastList,
+ 	.ndo_get_stats = wlanGetStats,
+-	.ndo_do_ioctl = wlanDoIOCTL,
++	/* Linux 7.4 has no ndo_do_ioctl. Nothing reached wlanDoIOCTL through it: the core has called it
++	 * for no device of this kind since 5.15 (private ioctls go to ndo_siocdevprivate, which this
++	 * driver never had; wireless extensions to the handlers). */
+ 	.ndo_start_xmit = wlanHardStartXmit,
+ 	.ndo_init = wlanInit,
+ 	.ndo_uninit = wlanUninit,
+--- a/os/linux/gl_p2p.c
++++ b/os/linux/gl_p2p.c
+@@ -132,28 +132,29 @@
+ struct net_device *gPrP2pDev[KAL_P2P_NUM];
+ 
+ #if CFG_ENABLE_WIFI_DIRECT_CFG_80211
++/* Linux 7.4: cfg80211 hands the key's type in, where it said whether the key is pairwise. */
+ static int mtk_p2p_wdev_add_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+-		int link_id, u8 key_index, bool pairwise, const u8 *mac_addr, struct key_params *params)
++		int link_id, u8 key_index, enum nl80211_key_type type, const u8 *mac_addr, struct key_params *params)
+ {
+ 	if (!wdev->netdev)
+ 		return -EOPNOTSUPP;
+-	return mtk_p2p_cfg80211_add_key(wiphy, wdev->netdev, link_id, key_index, pairwise, mac_addr, params);
++	return mtk_p2p_cfg80211_add_key(wiphy, wdev->netdev, link_id, key_index, type == NL80211_KEYTYPE_PAIRWISE, mac_addr, params);
+ }
+ 
+ static int mtk_p2p_wdev_get_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+-		int link_id, u8 key_index, bool pairwise, const u8 *mac_addr, void *cookie, void (*callback)(void *, struct key_params *))
++		int link_id, u8 key_index, enum nl80211_key_type type, const u8 *mac_addr, void *cookie, void (*callback)(void *, struct key_params *))
+ {
+ 	if (!wdev->netdev)
+ 		return -EOPNOTSUPP;
+-	return mtk_p2p_cfg80211_get_key(wiphy, wdev->netdev, link_id, key_index, pairwise, mac_addr, cookie, callback);
++	return mtk_p2p_cfg80211_get_key(wiphy, wdev->netdev, link_id, key_index, type == NL80211_KEYTYPE_PAIRWISE, mac_addr, cookie, callback);
+ }
+ 
+ static int mtk_p2p_wdev_del_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+-		int link_id, u8 key_index, bool pairwise, const u8 *mac_addr)
++		int link_id, u8 key_index, enum nl80211_key_type type, const u8 *mac_addr)
+ {
+ 	if (!wdev->netdev)
+ 		return -EOPNOTSUPP;
+-	return mtk_p2p_cfg80211_del_key(wiphy, wdev->netdev, link_id, key_index, pairwise, mac_addr);
++	return mtk_p2p_cfg80211_del_key(wiphy, wdev->netdev, link_id, key_index, type == NL80211_KEYTYPE_PAIRWISE, mac_addr);
+ }
+ 
+ static int mtk_p2p_wdev_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+@@ -518,7 +519,7 @@
+ 
+ static int p2pSetMACAddress(IN struct net_device *prDev, void *addr);
+ 
+-static int p2pDoIOCTL(struct net_device *prDev, struct ifreq *prIFReq, int i4Cmd);
++static int __maybe_unused p2pDoIOCTL(struct net_device *prDev, struct ifreq *prIFReq, int i4Cmd);
+ 
+ 
+ /*----------------------------------------------------------------------------*/
+@@ -558,7 +559,9 @@
+ 	.ndo_set_mac_address = p2pSetMACAddress,
+ 	.ndo_set_rx_mode = p2pSetMulticastList,
+ 	.ndo_get_stats = p2pGetStats,
+-	.ndo_do_ioctl = p2pDoIOCTL,
++	/* Linux 7.4 has no ndo_do_ioctl. Nothing reached p2pDoIOCTL through it: the core has called it
++	 * for no device of this kind since 5.15 (private ioctls go to ndo_siocdevprivate, which this
++	 * driver never had; wireless extensions to the handlers). */
+ 	.ndo_start_xmit = p2pHardStartXmit,
+ 	/* .ndo_select_queue       = p2pSelectQueue, */
+ 	.ndo_select_queue = wlanSelectQueue,

@@ -9,7 +9,7 @@ set -eu
 python3 - <<'PY'
 import os
 from pathlib import Path
-p = Path(os.environ.get('KDIR', '/src/linux-7.3.8')) / 'drivers/thermal/mediatek/auxadc_thermal.c'
+p = Path(os.environ.get('KDIR', '/src/linux-7.4')) / 'drivers/thermal/mediatek/auxadc_thermal.c'
 s = p.read_text()
 if '/* MT8163 AUXADC channel ownership */' in s:
     raise SystemExit(0)

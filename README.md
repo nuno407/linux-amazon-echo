@@ -8,7 +8,7 @@ Show smart displays:
 | Echo Show 8, 2nd generation (2021) | athena | MediaTek MT8183 | [athena/](athena/README.md) |
 | Echo Show 5, 2nd generation (2021) | cronos | MediaTek MT8163 | [cronos/](cronos/README.md) |
 
-Both build Linux 7.3.8 from the kernel.org tarball, checked against its sha256. A build produces
+Both build Linux 7.4 from the kernel.org tarball, checked against its sha256. A build produces
 versioned *artifacts*: the parts of a boot image (the compressed kernel `Image.gz`, the device tree
 blob, the modules or the firmware ramdisk) and a `manifest.json` that lists them with their sizes and
 sha256 sums. What you do with them (pack them into a boot image for your unit's boot loader, put the
@@ -37,7 +37,7 @@ are trademarks of Amazon.com, Inc. or its affiliates. MediaTek is a trademark of
 
 The first run builds the container image (`linux-amazon-echo-build`) and creates the volume
 (`linux-amazon-echo-src`). A build takes 10 to 30 minutes on a recent machine. Each run starts
-from a fresh kernel tree; `KTREE=/src/<device>/linux-7.3.8` reuses the tree of the run before, which
+from a fresh kernel tree; `KTREE=/src/<device>/linux-7.4` reuses the tree of the run before, which
 only rebuilds what changed.
 
 Settings, as environment variables: `BUILD_IMAGE` and `VOLUME` choose another container image or

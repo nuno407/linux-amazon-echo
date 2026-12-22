@@ -1,12 +1,12 @@
 # cronos: Echo Show 5, 2nd generation (MediaTek MT8163)
 
-`build.sh` builds Linux 7.3.8 for the Echo Show 5 2nd gen (board revision `pvt_4_1`): the kernel,
-the device tree and the modules. `uname -r` says `7.3.8-cronos`.
+`build.sh` builds Linux 7.4 for the Echo Show 5 2nd gen (board revision `pvt_4_1`): the kernel,
+the device tree and the modules. `uname -r` says `7.4.0-cronos`.
 
-Mainline Linux has no MT8163 support. `patches/0000-mt8163-linux-7.3.patch` carries it: the clocks,
+Mainline Linux has no MT8163 support. `patches/0000-mt8163-linux-7.4.patch` carries it: the clocks,
 pin controller, power domains, display, sound and the board device trees of Amazon's MT8163 devices,
 from the linux-mtk tree (github.com/bengris32/linux-mtk, branch `mt8163/7.0`, commit
-`20951722df6ae1f6fecbfcea0a7d585118a06f3f`), adapted to 7.3. The board itself (its device tree in
+`20951722df6ae1f6fecbfcea0a7d585118a06f3f`), adapted to 7.4. The board itself (its device tree in
 `dts/`, the panel, the sound card, the microphones, the secondary cores, CPU idle, the thermal
 controller, the video codecs' device and the Wi-Fi driver) follows Amazon's own GPL kernel for its
 MT8163 devices (github.com/amazon-oss/android_kernel_amazon_mt8163). [PROVENANCE.md](PROVENANCE.md)

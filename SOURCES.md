@@ -30,7 +30,7 @@ against its sha256.
 
 | What | From | sha256 |
 | --- | --- | --- |
-| Linux 7.3.8 (athena, cronos) | cdn.kernel.org, `linux-7.3.8.tar.xz` | `92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec` |
+| Linux 7.4 (athena, cronos) | cdn.kernel.org, `linux-7.4.tar.xz` | `59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6` |
 | MT7663 Wi-Fi and Bluetooth firmware, MT8183 SCP firmware, `LICENCE.mediatek` (athena) | linux-firmware, tag `20260916` | each file's, in `athena/build.sh` and `sources.json` |
 
 The build container (`docker/Dockerfile`) starts from Debian's `debian:bookworm-slim` image and

@@ -3,8 +3,8 @@
 # kernel files, ../third_party/amazon-mt8163) set, and apply (build.sh) to apply a patch once. An overlay gives
 # its own series, with these steps and its own in between (README.md, "Overlays").
 #
-# MT8163 support, from the linux-mtk tree (PROVENANCE.md), carried to 7.3
-apply "$PUB/patches/0000-mt8163-linux-7.3.patch"
+# MT8163 support, from the linux-mtk tree (PROVENANCE.md), carried to 7.4
+apply "$PUB/patches/0000-mt8163-linux-7.4.patch"
 apply "$PUB/patches/0001-mt8163-dtsi-thermal-include.patch"
 apply "$PUB/patches/0003-phy-mtk-mipi-dsi-mt8163-determine-rate.patch"
 apply "$PUB/patches/0004-clk-mt8163-apmixedsys-register-plls-dev.patch"

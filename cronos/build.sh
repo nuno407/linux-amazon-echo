@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
 #
-# cronos/build.sh: build Linux 7.3.8 for the Echo Show 5 2nd gen (cronos, MT8163): the kernel, the
+# cronos/build.sh: build Linux 7.4 for the Echo Show 5 2nd gen (cronos, MT8163): the kernel, the
 # device tree and the modules, the MT7668 Wi-Fi module among them. It runs inside the build container;
 # ../build.sh starts it there. See README.md.
 #
@@ -9,7 +9,7 @@
 #   WORK       work directory: the kernel tree and its objects (default /src/cronos)
 #   CACHE      where downloads are kept (default $WORK/cache)
 #   OUT        output directory for the artifacts (default $WORK/out)
-#   KTREE      use this unpacked linux-7.3.8 tree in place instead of a fresh one
+#   KTREE      use this unpacked linux-7.4 tree in place instead of a fresh one
 #   JOBS       parallel make jobs (default: nproc)
 #   OVERLAY    a directory with cronos/overlay.sh, which may add patches, configuration and steps
 #              (see README.md, "Overlays")
@@ -20,9 +20,9 @@ PUB=$HERE
 WORK=${WORK:-/src/cronos}
 JOBS=${JOBS:-$(nproc)}
 
-KVER=7.3.8
+KVER=7.4
 KURL=https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$KVER.tar.xz
-KSHA256=92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec
+KSHA256=59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6
 
 # Amazon's sources, copied into this repository as they were published (../SOURCES.md): the files of
 # its GPL kernel for its MT8163 devices that the patches port, and its MT7668 Wi-Fi driver, built out
@@ -41,7 +41,7 @@ DTB_NAME=mt8163-amazon-cronos-v4.1-display
 LOCALVERSION=${LOCALVERSION:--cronos}
 KBUILD_BUILD_USER=${KBUILD_BUILD_USER:-builder}
 KBUILD_BUILD_HOST=${KBUILD_BUILD_HOST:-cronos-build}
-KBUILD_BUILD_TIMESTAMP=${KBUILD_BUILD_TIMESTAMP:-2026-12-13 00:00:00 UTC}
+KBUILD_BUILD_TIMESTAMP=${KBUILD_BUILD_TIMESTAMP:-2026-12-22 00:00:00 UTC}
 KBUILD_BUILD_VERSION=${KBUILD_BUILD_VERSION:-1}
 # wifi_module DIR: build the Wi-Fi module against this kernel into DIR/extra. It goes in after
 # modules_install has run depmod: the root filesystem loads it by path.
@@ -95,7 +95,9 @@ apply() {
 # 1. Kernel source
 if [ -n "${KTREE:-}" ]; then
 	KTREE=$(cd "$KTREE" && pwd)
-	grep -q "^SUBLEVEL = ${KVER##*.}$" "$KTREE/Makefile" || { echo "$KTREE is not linux-$KVER" >&2; exit 1; }
+	# A release's first version has no sublevel in its name (7.4 is 7.4.0).
+	case $KVER in *.*.*) sublevel=${KVER##*.};; *) sublevel=0;; esac
+	grep -q "^SUBLEVEL = $sublevel$" "$KTREE/Makefile" || { echo "$KTREE is not linux-$KVER" >&2; exit 1; }
 else
 	fetch "$KURL" "$CACHE/linux-$KVER.tar.xz" "$KSHA256"
 	KTREE=$WORK/linux-$KVER

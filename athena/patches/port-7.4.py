@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0
-"""Carry the athena base patches (board/patches, written against 6.18.56) over to Linux 7.3. Run
+"""Carry the athena base patches (board/patches, written against 6.18.56) over to Linux 7.4. Run
 before those patchers; build.sh does. Each step is idempotent.
 
-  jd9365  7.3's jadard,jd9365da-h3 binding lists more panels than 6.18's, so panel/0003 no longer
+  jd9365  7.4's jadard,jd9365da-h3 binding lists more panels than 6.18's, so panel/0003 no longer
           applies. The athena compatibles are added to its enum here, in order, which also makes
           patch-display.py skip 0003 (it checks for amazon,athena-jd9365-boe first).
           The driver patch (panel/0004) is applied here too, and its five panel descriptions are moved
@@ -12,21 +12,22 @@ before those patchers; build.sh does. Each step is idempotent.
           7.2 jd9365-dsi-mode.py gives that panel the boot loader's 478 Mbps line, tried on a unit,
           and mtk-dsi-cmd-clock-lp.py its clock lane; 0005's clock lane in LP between lines and EoT
           packets are not carried over (untried here).
-  tcs3400 7.3's tcs3472.c spells things differently from 6.18's. Since 7.2, probe logs through a
-          local `dev` and the i2c id table uses `.name =`. 7.3 adds the wait time: the header's
+  tcs3400 7.4's tcs3472.c spells things differently from 6.18's. Since 7.2, probe logs through a
+          local `dev` and the i2c id table uses `.name =`. Since 7.3 it has the wait time: the header's
           "TODO: wait time" is gone, integration times go through TCS3472_ATIME_TO_US, the
           INT_TIME write loop `continue`s past the other values, and the event period is the whole
           cycle (tcs3472_cycle_time_us, with the wait). patch-tcs3400.py is run with its anchors
           (and the code it puts in their place) translated to that spelling, so its change is
-          otherwise upstream's; its two event period edits are left out. 7.3's new wait-time code
+          otherwise upstream's; its two event period edits are left out. The wait-time code
           (the cycle time, sampling_frequency) then gets the chip's step in place of the
           TCS3472's 2.4 ms.
-  tas5805m 7.3's tas5805m.c holds its lock with guard(mutex) and frees the firmware in probe with
-          __free(firmware). patch-tas5805m-dsp-slot.py is run here with those spellings (do_work's
-          early return without a DSP configuration unlocks nothing; probe's firmware path loses
-          its release_firmware calls), and its own run in the series then finds the driver patched.
+  tas5805m 7.4's tas5805m.c (since 7.3) holds its lock with guard(mutex) and frees the firmware in
+          probe with __free(firmware). patch-tas5805m-dsp-slot.py is run here with those spellings
+          (do_work's early return without a DSP configuration unlocks nothing; probe's firmware
+          path loses its release_firmware calls), and its own run in the series then finds the
+          driver patched.
 
-Usage: port-7.3.py KTREE UPSTREAM_PATCHES
+Usage: port-7.4.py KTREE UPSTREAM_PATCHES
 """
 import os
 import subprocess
@@ -63,10 +64,10 @@ if inline in s:
 boe_new = "static const struct jadard_panel_desc athena_jd_boe_new_desc = {\n"
 if "athena: boe-new link" not in s:
     assert s.count(boe_new) == 1, "jd9365 boe-new description"
-    s = s.replace(boe_new, "/* athena: boe-new link: jd9365-dsi-mode.py's since 7.2 (port-7.3.py) */\n" + boe_new)
+    s = s.replace(boe_new, "/* athena: boe-new link: jd9365-dsi-mode.py's since 7.2 (port-7.4.py) */\n" + boe_new)
     open(p, "w").write(s)
 
-# tcs3400: run upstream's patcher with 7.3 spellings
+# tcs3400: run upstream's patcher with 7.4 spellings
 DATASHEET = " * Datasheet: http://ams.com/eng/content/download/319364/1117183/file/TCS3472_Datasheet_EN_v2.pdf\n"
 Q = "'''"
 src = open(os.path.join(upstream, "patch-tcs3400.py")).read()
@@ -86,7 +87,7 @@ for old, new in [
     ("if (val2 == (256 - i) * 2400) {" + Q, "if (val2 != (256 - i) * 2400)\n\t\t\t\tcontinue;" + Q),
     ("if (val2 == (256 - i) * data->chip->atime_step_us) {" + Q,
      "if (val2 != (256 - i) * data->chip->atime_step_us)\n\t\t\t\tcontinue;" + Q),
-    # the event period is tcs3472_cycle_time_us()'s in 7.3: these two edits are left out
+    # the event period is tcs3472_cycle_time_us()'s since 7.3: these two edits are left out
     ("    (" + Q + "\t\tperiod = (256 - data->atime) * 2400 *\n\t\t\ttcs3472_intr_pers[data->apers];" + Q
      + ",\n     " + Q + "\t\tperiod = (256 - data->atime) * data->chip->atime_step_us *\n"
      "\t\t\ttcs3472_intr_pers[data->apers];" + Q + "),\n", ""),
@@ -101,7 +102,7 @@ sys.argv = [os.path.join(upstream, "patch-tcs3400.py"), tree]
 exec(compile(src, sys.argv[0], "exec"), {"__name__": "__main__"})
 sys.argv = argv
 
-# tcs3400: 7.3's cycle time and wait time (WTIME, and 12 times its step with WLONG) count in the
+# tcs3400: the cycle time and wait time 7.3 added (WTIME, and 12 times its step with WLONG) count in the
 # TCS3472's 2.4 ms. The TCS3400 steps its wait time as its integration time (2.78 ms), so both go
 # by the chip's step, and so does the initialization ahead of each integration (one step).
 p = os.path.join(tree, "drivers/iio/light/tcs3472.c")
@@ -124,13 +125,13 @@ if "athena: TCS3400 timing" not in s:
         ("DIV_ROUND_CLOSEST_ULL(wait_us, 28800);",
          "DIV_ROUND_CLOSEST_ULL(wait_us, 12 * data->chip->atime_step_us);", 1),
     ]:
-        assert s.count(old) == n, ("tcs3472.c 7.3 timing", old[:50], s.count(old))
+        assert s.count(old) == n, ("tcs3472.c 7.4 timing", old[:50], s.count(old))
         s = s.replace(old, new)
     for left in (" 2400;", "28800;", ", 2400)", "< 2400"):
         assert left not in s, ("tcs3472.c: a 2.4 ms step left", left)
     open(p, "w").write(s)
 
-# tas5805m: run upstream's patcher with 7.3 spellings. 7.3's tas5805m.c holds its lock with
+# tas5805m: run upstream's patcher with 7.4 spellings. Since 7.3 tas5805m.c holds its lock with
 # guard(mutex) (so do_work's early return for an amp without a DSP configuration has nothing to
 # unlock), and probe frees the firmware with __free(firmware): its `fw` is declared where it is
 # requested, and the error paths have no release_firmware. The patcher's own run in the series then
