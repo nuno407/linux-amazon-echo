@@ -25,7 +25,8 @@ repository alone has those parts and not the others, but has not been booted on 
 | CPU idle with the screen on (`mt8163-sodi.c`, SODI): CPU0, the cluster and MCUSYS powered off while the display scans out | off until enabled at run time (`/sys/module/mt8163_sodi/parameters/enable`), and only with one core online |
 | Serial console (UART0), eMMC, USB (device mode) | works |
 | Display: the ST7701S panel, taken over from the boot loader's picture (`0012`, `0016`) | works, with brightness |
-| Touch screen (Goodix GT9xx), volume buttons, privacy switch (`0009`), ambient light sensor | works |
+| Touch screen (Goodix GT9xx), volume buttons, privacy switch (`0009`) | works |
+| Ambient light sensor (Solteam JSA1214, `0019`, `0020`) | works; user space selects its range (below) |
 | GPU (Mali-T720, panfrost), the JPEG encoder (mtk-jpeg) | works |
 | Sound: the TAS5805M amplifier (its settings come from `tools/`), the two microphones and the playback loopback through the FPGA on SPI and its TLV320AIC3101 ADC | works, with the firmware `tools/prepare-firmware.py` prepares |
 | Wi-Fi (MT7668 on SDIO, Amazon's driver, `wifi/`), as `extra/mt76x8_wlan.ko` | works; the firmware comes from the root filesystem |
@@ -79,6 +80,34 @@ kernel and its Wi-Fi driver, copied into `../third_party/` at pinned commits
   `dts/mt8163-amazon-cronos-display.dtsi`: the boot loader's framebuffer (7 MiB at 0x5f900000) is mapped
   one to one for the overlay when the IOMMU takes it, so the overlay goes on reading the boot loader's
   picture until the first modeset (below).
+
+## The light sensor
+
+The JSA1214 is on mainline's `jsa1212` driver, with linux-mtk's support for the part (`0000`) and two
+patches from TECHO5's Linux 6.18 kernel for the same board ([PROVENANCE.md](PROVENANCE.md)). It reports
+raw counts in `in_illuminance_raw` (12 bits) and the lux a count stands for in `in_illuminance_scale`,
+on one of five ranges:
+
+| `in_illuminance_scale` | Range (full scale) |
+| --- | --- |
+| `0.500000` | 2048, the range the driver starts on |
+| `0.250000` | 1024 |
+| `0.125000` | 512 |
+| `0.062500` | 256, the range Amazon's kernel runs a white unit on |
+| `0.031250` | 128, the range Amazon's kernel runs a black unit on |
+
+`in_illuminance_scale_available` lists them, and writing one to `in_illuminance_scale` selects it
+(`0020`); any other value is refused. The driver writes the range it starts on to the chip, which
+otherwise kept the range of the kernel that ran before a warm reboot. Counts times scale is the bare
+sensor's figure, not the room's lux behind this device's cover glass. Amazon's kernel gets the room's
+lux from a factory calibration of each unit, taken on Amazon's range (`alscal` in the boot loader's IDME data,
+which the boot loader puts in the device tree); a system that wants the room's lux selects that range
+and applies the calibration itself, as Amazon's `drivers/misc/mediatek/alsps/jsa1214/jsa1214.c` does.
+Measured on a black unit in one light: 10 counts on the widest range, 19, 38, 76 and 152 on the next
+four.
+
+`0019` puts back the client data the driver's remove, suspend and resume read, which linux-mtk's
+change to the probe dropped: unbinding the sensor dereferenced a null pointer.
 
 ## The kernel log
 

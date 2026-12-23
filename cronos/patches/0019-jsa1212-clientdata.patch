@@ -1,0 +1,30 @@
+iio: light: jsa1212: keep the client data, and an I2C id for the JSA1214
+
+Patch 0000's JSA1214 support (linux-mtk's) drops probe's i2c_set_clientdata(), which the driver's
+remove, suspend and resume read: unbinding the sensor dereferenced a null pointer. It is set again.
+The I2C id table gets the "jsa1214" entry next to the device tree's.
+
+Both are the adjustments of TECHO5's rebase of the same linux-mtk commits to Linux 6.18
+(github.com/HuskerMinion/techo5, commit d39bd6cf33be02cd940e312e763241ba3988bf28,
+tools/linux/mt8163/kernel/patches/0050-iio-light-jsa1212-Add-support-for-Solteam-JSA1214.patch, by
+Jack Matthews <jack@jackmatthe.ws>, rebased by HuskerMinion; GPL-2.0-only), written for 7.4's id
+table.
+
+--- a/drivers/iio/light/jsa1212.c
++++ b/drivers/iio/light/jsa1212.c
+@@ -356,6 +356,7 @@
+ 		return -ENOMEM;
+ 
+ 	data = iio_priv(indio_dev);
++	i2c_set_clientdata(client, indio_dev);
+ 	data->client = client;
+ 
+ 	data->regmap = devm_regmap_init_i2c(client, &jsa1212_regmap_config);
+@@ -480,6 +481,7 @@
+ 
+ static const struct i2c_device_id jsa1212_id[] = {
+ 	{ .name = JSA1212_DRIVER_NAME, .driver_data = (kernel_ulong_t)&jsa1212_chip_info_tbl[jsa1212] },
++	{ .name = "jsa1214", .driver_data = (kernel_ulong_t)&jsa1212_chip_info_tbl[jsa1214] },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(i2c, jsa1212_id);
