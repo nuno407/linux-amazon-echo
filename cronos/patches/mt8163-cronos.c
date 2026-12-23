@@ -142,11 +142,10 @@ static const struct snd_soc_dapm_widget cronos_widgets[] = {
 	SND_SOC_DAPM_SPK("Speaker", NULL),
 };
 
-static const struct snd_soc_dapm_route cronos_routes[] = {
-	{ "Speaker", NULL, "OUT" },  /* the TAS5805M's own output widget name (max98396's is "BE_OUT") */
-	{ "SPI Capture", NULL, "I2S1_EN" },
-	{ "SPI Capture", NULL, "I2S1_MCLK_EN" },
-};
+/*
+ * The routes are the device tree's (the sound node's audio-routing): the speaker on the amplifier's
+ * output widget, and the microphones' stream on the AFE's I2S1 and its MCLK, which clock the ADC.
+ */
 
 SND_SOC_DAILINK_DEFS(playback1,
 		     DAILINK_COMP_ARRAY(COMP_CPU("DL1")),
@@ -303,22 +302,34 @@ static struct snd_soc_card cronos_card = {
 	.num_links = ARRAY_SIZE(cronos_dais),
 	.dapm_widgets = cronos_widgets,
 	.num_dapm_widgets = ARRAY_SIZE(cronos_widgets),
-	.dapm_routes = cronos_routes,
-	.num_dapm_routes = ARRAY_SIZE(cronos_routes),
 	.late_probe = cronos_late_probe,
 };
 
 static int cronos_dev_probe(struct mtk_soc_card_data *soc_card_data, bool legacy)
 {
 	struct snd_soc_card *card = soc_card_data->card_data->card;
-	int ret;
+	struct snd_soc_dai_link_component *dlc;
+	struct snd_soc_dai_link *dai_link;
+	int i, j;
 
-	ret = parse_dai_link_info(card);
-	if (ret) {
-		clean_card_reference(card);
-		return ret;
+	/* The common probe has read the routes and the links' codecs from the device tree. */
+	if (legacy)
+		return dev_err_probe(card->dev, -EINVAL, "no audio-routing in the device tree\n");
+
+	/*
+	 * Wait for the links' DAIs (the AFE's, the FPGA's, the amplifier's, the ADC's): registering
+	 * the card before them only has the core find one missing and put the probe off.
+	 */
+	for_each_card_prelinks(card, i, dai_link) {
+		for_each_link_cpus(dai_link, j, dlc)
+			if (!snd_soc_find_dai_with_mutex(dlc))
+				return dev_err_probe(card->dev, -EPROBE_DEFER,
+						     "waiting for CPU DAI %s\n", dlc->dai_name);
+		for_each_link_codecs(dai_link, j, dlc)
+			if (!snd_soc_find_dai_with_mutex(dlc))
+				return dev_err_probe(card->dev, -EPROBE_DEFER,
+						     "waiting for codec DAI %s\n", dlc->dai_name ?: "?");
 	}
-	snd_soc_card_set_drvdata(card, soc_card_data);
 	return 0;
 }
 

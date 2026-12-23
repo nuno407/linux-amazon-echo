@@ -126,27 +126,23 @@ driver. These steps remove the causes; no kernel message is silenced:
 | `config/cronos.config` | `/dev/mem` readable and writable over the kernel's RAM (no line of the kernel's; a user-space check reports it) | `CONFIG_STRICT_DEVMEM=y`, as on athena: `/dev/mem` no longer maps system RAM. `CONFIG_IO_STRICT_DEVMEM` stays off, so device registers can still be read for research. |
 | `wifi/patches/0007-probe-banners-are-information.patch` | `start mtk_sdio_probe`, `mtk_sdio_probe() done(0)` | The vendor driver's two probe banners, logged as warnings at every boot, are information. The only two messages whose level changes. |
 
+The MUSB glue registers a PHY without a device tree node. `0021` checks for a VBUS
+supply before requesting it exclusively. `0022` checks for a calibration cell before
+asking nvmem for it. The sound node carries its three routes and the card waits for the
+DAIs before registering. The PMIC's VA rail stays on for its analog blocks.
+
+Leave `clk_ignore_unused` and `pd_ignore_unused` off the boot command line.
+`../common/patches/mtk-drm-generic-comp-driver.py` binds the dither and UFOE blocks
+driven by mediatek-drm so the domain controller can finish `sync_state()`.
+
 Lines that stay, each with its cause:
 
-- `usb_phy_generic usb_phy_generic.3.auto: dummy supplies not allowed for exclusive requests (id=vbus)`
-  (warning): the MUSB glue registers its generic PHY as a platform device with no node, the PHY driver
-  asks for an optional VBUS regulator with an exclusive get, and the regulator core warns whenever such
-  a request finds nothing. The driver then goes on without one, which is right for a port that is only
-  a device. It is mainline's behaviour for every such PHY, not this board's.
-- `clk: Not disabling unused clocks`, `PM: genpd: Not disabling unused power domains` (warnings): the
-  boot image's command line has `clk_ignore_unused pd_ignore_unused`.
 - `mt76x8_wlan: loading out-of-tree module taints kernel` (warning): the Wi-Fi driver is Amazon's, out of
   tree.
 - `amazon-spi-pcm spi0.0: FPGA overrun (...)` (error, only while it happens): the microphone FPGA's own
   report that its FIFO overflowed because a frame was read late; samples were lost. Its known cause is
   in the table above; it is a fault report and stays one.
-- Information, not faults: `audio-routing not found: using legacy probe` (the card's routes are in its
-  driver, not the device tree); `ASoC: CPU DAI amazon-spi-capture not registered` (the card probed before
-  the FPGA's driver had registered, and is probed again); `mediatek-mipi-tx 10215000.dsi-phy: can't get
-  nvmem_cell_get, ignore it` (no calibration cell is described; the PHY keeps its defaults);
-  `sync_state() pending due to 14010000.dither` and `14011000.ufoe` (mediatek-drm drives those two
-  blocks itself, so no driver ever binds their nodes); `va: disabling`, `vmc: disabling` (two PMIC
-  regulators the boot loader left on and nothing uses, switched off 30 s after boot).
+- `vmc: disabling`: the regulator core turns off the unused rail after 30 s.
 - `[Firmware Bug]: Kernel image misaligned at boot` appears only when the boot loader (LK) starts the
   image itself, at 0x40080000; a second-stage loader that places the kernel on a 2 MiB boundary does
   not bring it.

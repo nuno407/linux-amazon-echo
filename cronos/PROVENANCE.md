@@ -24,6 +24,13 @@ Every copied file, its origin and its sha256 are listed in [../SOURCES.md](../SO
 
 ## patches/
 
+`0021` and `0022` are our own changes to Linux 7.4's generic USB PHY and MediaTek
+MIPI TX drivers. The fixed impedance codes are described in Amazon's
+`drivers/misc/mediatek/video/mt8163/dispsys/ddp_dsi.c`. The shared display
+component driver is our own, based on the compatible table in mainline's
+`mtk_drm_drv.c`. The sound routes moved from `mt8163-cronos.c` into the board
+device tree. The VA rail follows the MT6323 binding in mainline's `mt6323.dtsi`.
+
 | Patch | Category | Reference |
 | --- | --- | --- |
 | `0000-mt8163-linux-7.4.patch` | public tree | linux-mtk, github.com/bengris32/linux-mtk, branch `mt8163/7.0`, commit `20951722df6ae1f6fecbfcea0a7d585118a06f3f`, GPL-2.0 (device trees GPL-2.0-only OR MIT), copyright notices kept; adapted to the 7.2 sources, then to 7.3 and 7.4 (below) |

@@ -1,0 +1,36 @@
+phy: mediatek: mipi-dsi: look for the calibration cell only where the node names one
+
+The MIPI TX phy reads its impedance calibration from an nvmem cell, and logs at every boot of an SoC
+that has none:
+
+  mediatek-mipi-tx 10215000.dsi-phy: can't get nvmem_cell_get, ignore it
+
+The MT8163 has no such cell: Amazon's kernel for it (drivers/misc/mediatek/video/mt8163/dispsys/
+ddp_dsi.c) writes the fixed code 8 to every lane, with the note that impedance calibration is not
+enabled. Its node names no nvmem-cells, and the driver now reads that as nothing to fetch. A node
+that names a cell that cannot be read still gets the message.
+
+--- a/drivers/phy/mediatek/phy-mtk-mipi-dsi.c
++++ b/drivers/phy/mediatek/phy-mtk-mipi-dsi.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2015 MediaTek Inc.
+  */
+ 
++#include <linux/of.h>
+ #include <linux/reset.h>
+ 
+ #include "phy-mtk-mipi-dsi.h"
+@@ -72,6 +73,13 @@
+ 	size_t len;
+ 	u32 *buf;
+ 
++	/*
++	 * The calibration cell is optional, and an SoC without one in its efuse (the MT8163, whose
++	 * vendor driver writes fixed codes) names none: there is nothing to look for then.
++	 */
++	if (!of_property_present(mipi_tx->dev->of_node, "nvmem-cells"))
++		return;
++
+ 	cell = nvmem_cell_get(mipi_tx->dev, "calibration-data");
+ 	if (IS_ERR(cell)) {
+ 		dev_info(mipi_tx->dev, "can't get nvmem_cell_get, ignore it\n");

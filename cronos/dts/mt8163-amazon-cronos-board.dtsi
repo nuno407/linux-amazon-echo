@@ -169,6 +169,13 @@
 		mediatek,platform = <&afe>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&aud_pins_default>;
+		/*
+		 * The speaker on the amplifier's output; the microphones' stream on the AFE's I2S1 and
+		 * its MCLK, which clock their ADC.
+		 */
+		audio-routing = "Speaker", "OUT",
+				"SPI Capture", "I2S1_EN",
+				"SPI Capture", "I2S1_MCLK_EN";
 
 		dai-link-i2s1 {
 			link-name = "I2S1_BE";
@@ -184,6 +191,16 @@
 			};
 		};
 	};
+};
+
+/*
+ * VA, the PMIC's own analog rail (its AUXADC and audio blocks): always on in Amazon's cronos.dtsi and
+ * in mainline's mt6323.dtsi. The MT6323 node this tree has left the property out, and with no consumer
+ * to name the core switched the rail off as unused ("va: disabling").
+ */
+&mt6323_va_reg {
+	regulator-always-on;
+	regulator-boot-on;
 };
 
 /* VGP2 supports 2.8 V, not the 3.3 V used by VGP1 and VGP3. */

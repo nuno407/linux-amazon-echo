@@ -1,0 +1,39 @@
+usb: phy: generic: ask for the VBUS supply only where there can be one
+
+usb_phy_gen_create_phy() asks for its optional "vbus" supply with an exclusive request, and the
+regulator core answers one for a supply that is not described with a warning:
+
+  usb_phy_generic usb_phy_generic.3.auto: dummy supplies not allowed for exclusive requests (id=vbus)
+
+The MT8163's musb glue registers its phy as a platform device with no node, which on a system booted
+from a device tree cannot have a supply. The request is made where a supply can exist: the node has a
+vbus-supply, or there is no node and no device tree either (a board file's supply map).
+
+--- a/drivers/usb/phy/phy-generic.c
++++ b/drivers/usb/phy/phy-generic.c
+@@ -12,6 +12,7 @@
+  */
+ 
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/dma-mapping.h>
+ #include <linux/usb/gadget.h>
+@@ -237,7 +238,16 @@
+ 		return dev_err_probe(dev, PTR_ERR(nop->vcc),
+ 				     "could not get vcc regulator\n");
+ 
+-	nop->vbus_draw = devm_regulator_get_exclusive(dev, "vbus");
++	/*
++	 * The VBUS supply is optional, and an exclusive request for a supply that is not there is
++	 * answered with a warning. Ask only where there can be one: the node's vbus-supply, or, for
++	 * a device without a node (one a controller's glue registers), a board file's supply map,
++	 * which a system booted from a device tree does not have.
++	 */
++	if (dev->of_node ? of_property_present(dev->of_node, "vbus-supply") : !of_have_populated_dt())
++		nop->vbus_draw = devm_regulator_get_exclusive(dev, "vbus");
++	else
++		nop->vbus_draw = NULL;
+ 	if (PTR_ERR(nop->vbus_draw) == -ENODEV)
+ 		nop->vbus_draw = NULL;
+ 	if (IS_ERR(nop->vbus_draw))
