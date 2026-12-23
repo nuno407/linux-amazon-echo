@@ -1,0 +1,23 @@
+check-boot.py: accept a ramdisk that also carries the wireless regulatory database (regulatory.db,
+regulatory.db.p7s and wireless-regdb's license), which athena/build.sh adds. Our own change.
+
+--- a/check-boot.py
++++ b/check-boot.py
+@@ -33,6 +33,8 @@
+ }
+ # The Linux 7.4 build (athena/build.sh) adds the SCP's firmware.
+ RAMDISK_FILES_SCP = RAMDISK_FILES | {"mediatek/mt8183/scp.img"}
++# and the regulatory database, with its signature and license.
++RAMDISK_FILES_REGDB = RAMDISK_FILES_SCP | {"LICENSE.wireless-regdb", "regulatory.db", "regulatory.db.p7s"}
+ 
+ 
+ def gunzip_all(data):
+@@ -130,7 +132,7 @@
+         ents = cpio_entries(cpio)
+         files = {n[len("lib/firmware/"):] for n, (m, _) in ents.items()
+                  if m & 0o170000 == 0o100000 and n.startswith("lib/firmware/")}
+-        want(files in (RAMDISK_FILES, RAMDISK_FILES_SCP), "ramdisk files %s" % sorted(files))
++        want(files in (RAMDISK_FILES, RAMDISK_FILES_SCP, RAMDISK_FILES_REGDB), "ramdisk files %s" % sorted(files))
+         others = [n for n, (m, _) in ents.items()
+                   if m & 0o170000 != 0o040000 and not n.startswith("lib/firmware/")]
+         want(not others, "ramdisk has other entries: %s" % others)

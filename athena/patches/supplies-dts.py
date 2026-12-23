@@ -6,13 +6,21 @@
 
 Two drivers ask for supplies the DTS does not name, and the regulator core stood a dummy in for each
 ("supply avdd not found, using dummy regulator"): the TLV320ADC5140's avdd and iovdd, and the
-FT5422's iovcc. The DTS's own notes have what is known: the stock device tree gives the ADC no supply
-but the fixed regulator on its shutdown line (GPIO166, the node's reset-gpios here), and the touch
-controller one supply, vdd, on the PMIC's vmch (its vcc-supply here). So nothing switches these three
-rails: they are up whenever the board is. They are described as that, a fixed regulator each, always on,
-with no enable line and no voltage (the voltages are not known), as the DTS describes the amplifier's
-PVDD. Nothing changes on the board: the drivers' enables and disables reach no hardware, as with the
-dummies. Idempotent.
+FT5422's iovcc.
+
+The ADC's: the DTS's own notes have what is known, that the stock device tree gives the ADC no supply
+but the fixed regulator on its shutdown line (GPIO166, the node's reset-gpios here). Nothing switches
+its two rails: they are up whenever the board is, and are described as that, a fixed regulator each,
+always on, with no enable line and no voltage (the voltages are not known), as the DTS describes the
+amplifier's PVDD.
+
+The touch controller's: the stock device tree names one supply, vdd, on the PMIC's vmch (its vcc-supply
+here), and nothing for its I/O side. That rail is the PMIC's VSIM1, which the boot loader leaves on at
+1.86 V. Measured on a unit (2026-12-23, each of the six rails the core counts as unused switched off
+and on in turn from a regulator-output node): with VSIM1 off, and only with it off, the controller
+stops answering at 0x38 on its bus, and answers again when it is back. So iovcc is VSIM1, at the voltage
+the boot loader set (the driver enables it and asks for no voltage), and the core no longer needs
+regulator_ignore_unused to leave it on. Idempotent.
 """
 import sys
 
@@ -36,13 +44,6 @@ RAILS = """	/*
 		regulator-boot-on;
 	};
 
-	touch_iovcc: regulator-touch-iovcc {
-		compatible = "regulator-fixed";
-		regulator-name = "touch_iovcc";
-		regulator-always-on;
-		regulator-boot-on;
-	};
-
 """
 EDITS = [
     ("""			compatible = "ti,tlv320adc5140";
@@ -52,7 +53,7 @@ EDITS = [
 """),
     ("""		vcc-supply = <&mt6358_vmch_reg>;
 		touchscreen-size-x = <1280>;
-""", """		iovcc-supply = <&touch_iovcc>;
+""", """		iovcc-supply = <&mt6358_vsim1_reg>;	/* 1.86 V from the boot loader (supplies-dts.py) */
 """),
 ]
 

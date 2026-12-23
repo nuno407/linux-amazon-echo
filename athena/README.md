@@ -29,7 +29,11 @@ Our changes to them are in `base-patches/`, applied to that copy:
 - `0001-pack-cpuidle.patch`: with `CPUIDLE` set in the environment, `pack.py` leaves `cpuidle.off=1`
   off the command line, for a kernel that can use the CPU idle states (this one, see "CPU idle");
 - `0002-check-boot-scp-cpuidle.patch`: `check-boot.py` accepts that command line, and a ramdisk that
-  also carries the SCP's firmware (`mediatek/mt8183/scp.img`), which this build adds.
+  also carries the SCP's firmware (`mediatek/mt8183/scp.img`), which this build adds;
+- `0003-pack-no-ignore-unused.patch`: `pack.py`'s command line without `clk_ignore_unused`,
+  `pd_ignore_unused` and `regulator_ignore_unused` (see "The kernel log");
+- `0004-check-boot-regdb.patch`: `check-boot.py` accepts a ramdisk that also carries the wireless
+  regulatory database.
 
 ## What works
 
@@ -88,9 +92,13 @@ The output (`../out/athena` by default):
 
 The kernel has its drivers built in and ships no modules. The ramdisk holds the firmware the drivers
 load (MediaTek's MT7663 Wi-Fi and Bluetooth firmware and the SCP firmware, from linux-firmware, under
-`LICENCE.mediatek`) and nothing else: the boot loader adds `root=` and `init=` for the system
+`LICENCE.mediatek`, and the wireless regulatory database with its signature, from wireless-regdb, under
+`LICENSE.wireless-regdb`) and nothing else: the boot loader adds `root=` and `init=` for the system
 partition, and the kernel, finding no `/init` in the ramdisk, mounts that and runs it. The image's
-header and command line are the base's `pack.py`'s.
+header and command line are the base's `pack.py`'s, with `base-patches/`: no `*_ignore_unused`
+argument, so the kernel switches off the clocks, power domains and regulators that the boot loader left
+on and nothing uses. **A boot loader that replaces the image's command line with its own must leave the
+three arguments out too**, or their warnings come back.
 
 The amplifier's tuning has a slot in the device tree (the base's `dsp_slot.py`), left empty: a tuning is
 specific to the unit's speaker and is not shipped here. An installer may fill the slot from the
@@ -188,13 +196,15 @@ configuration or a driver. These steps remove the causes; no message is silenced
 | `scp-dts.py` | `mtk-mdp3 14001000.dma-controller0: can't get SCP node` | The MDP3's node had no `mediatek,scp`, which the driver asks for before it looks the SCP up by its compatible. |
 | `mt8183-afe-debugfs.py` | `debugfs: '11220000.clock-controller:audio-controller' already exists in 'mt8183_athena'` | The AFE registers two ASoC components on one device; the second now has a debugfs prefix (`dai:`). |
 | `tlv320adcx140-sparse-cache.py` | `tlv320adcx140-codec 4-004c: using zero-initialized flat cache, this may cause unexpected behavior` | The codec's register cache held zeros for two registers it has no defaults for, and wrote them to the chip at the first power-up. |
-| `supplies-dts.py` | `supply avdd/iovdd/iovcc not found, using dummy regulator` | The microphone ADC's and the touch controller's rails, which nothing on the board switches, are named as always-on fixed regulators with no enable line. |
+| `supplies-dts.py` | `supply avdd/iovdd/iovcc not found, using dummy regulator` | The microphone ADC's rails, which nothing on the board switches, are named as always-on fixed regulators with no enable line. The touch controller's I/O rail is the PMIC's VSIM1 (found on a unit: with VSIM1 off, and with no other rail off, the controller no longer answers on its bus) and is named as that. |
+| `base-patches/0003` (the command line), `supplies-dts.py` | `clk: Not disabling unused clocks`, `PM: genpd: Not disabling unused power domains`, `regulator: Not disabling unused regulators` (warnings) | The command line told the kernel to leave on whatever the boot loader had. It no longer does, and nothing needed it but one rail: the touch controller's I/O supply, VSIM1, which had no consumer and now has. **The kernel now gates 83 more clocks, and 30 s after boot switches off five PMIC rails nothing uses** (`vrf12`, `vaux18`, `vbif28`, `vio28`, `vaud28`: one information line each, `vrf12: disabling`, which is the regulator core saying what it did). |
+| `mdp3-bind-dma-comps.py`, `../common/patches/mtk-drm-generic-comp-driver.py` | `mtk-power-controller 10006000.syscon:power-controller: sync_state() pending due to 14005000.dma-controller` (and `14006000.mdp3-wdma`, `14012000.dither`) | Three blocks are driven by another device's driver (the MDP3's WROT and WDMA by mtk-mdp3, the dither by mediatek-drm) and their own devices were never bound, so the power domain controller waited for them for ever, and until its `sync_state()` genpd keeps every domain the boot loader left on. The two MDP3 blocks get entries in mtk-mdp3's match table (what mainline does for the MT8195's), and mediatek-drm gets a driver that binds the blocks it drives itself. **The domains nothing uses (the camera's, the ISP's, the encoder's, the decoder's, the VPU's three and the connectivity block's) are now off until a driver asks for them**; they were on from boot to shutdown. |
+| `sound-wait-dais.py` | `mt8183_athena sound: ASoC: CPU DAI DL1 not registered` | The card's driver probed before the AFE had registered its DAIs, and the core said so while putting the probe off. The driver looks for its links' DAIs first and defers by itself. |
+| `build.sh` (the ramdisk's `regulatory.db`) | `faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2`, `cfg80211: failed to load regulatory.db` | cfg80211 is built in and asks for the database before a root file system is mounted. The ramdisk now carries it (wireless-regdb, pinned by sha256) with its signature. The root file system's copy is still what `iw reg reload` reads. |
 
 Lines that stay, each with a cause outside this kernel: `KASLR disabled due to lack of seed` (the boot
-loader passes no `kaslr-seed`); `clk: Not disabling unused clocks`, `PM: genpd: Not disabling unused
-power domains` and `regulator: Not disabling unused regulators` (the command line's `*_ignore_unused`,
-see "The boot image"); `Direct firmware load for regulatory.db failed` (cfg80211 is built in and asks
-before a root file system is mounted; the ramdisk carries the MediaTek firmware only, and user space
-sets the regulatory domain); and whatever user space brings on itself (a watchdog daemon closing a
-watchdog that cannot stop, wireless extensions).
+loader passes no `/chosen/kaslr-seed`; the kernel has `CONFIG_RANDOMIZE_BASE` and randomizes as soon as
+it is given one); and whatever user space brings on itself (`watchdog: watchdog0: watchdog did not
+stop!`, a watchdog daemon closing a watchdog started with `nowayout`; `uses wireless extensions`, a
+program using the old Wi-Fi ioctls).
 

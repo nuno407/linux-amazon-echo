@@ -43,7 +43,18 @@ e812442fd631ecbea7d2898c3168cb5780377378a0eed74c14fe8d8057fe547c mediatek/mt7663
 a90d3f66704d85889945fec5525ea77622549da83aced1aac99828383f8f1805 LICENSES/LICENCE.mediatek
 401e9c027b0e105efa9eb9b31683924a8d5f5ab3b1654f0915b174effe2df33d mediatek/mt8183/scp.img
 "
-RAMDISK_FILES="LICENCE.mediatek mediatek/mt7663_n9_rebb.bin mediatek/mt7663_n9_v3.bin mediatek/mt7663pr2h.bin mediatek/mt7663pr2h_rebb.bin mediatek/mt8183/scp.img"
+# The wireless regulatory database (wireless-regdb, ISC license) and its signature, pinned. cfg80211 is
+# built in and asks for them when it starts, before there is a root filesystem: from the ramdisk it has
+# them then, and not "failed to load regulatory.db" in the log with the world domain until user space's
+# first hint.
+REGDB_TAG=master-2026-09-03
+REGDB_URL=https://git.kernel.org/pub/scm/linux/kernel/git/wens/wireless-regdb.git/plain
+REGDB_FILES="
+7e236caecd939c8ec98be4870bf30422f28ffef2565a38aaaa2d9ddabd0c2641 regulatory.db
+50332f0db09b8bcc719235ec4985c27377f2cc2f42abb7b5dcf951866c5a888a regulatory.db.p7s
+678b0df753c86198fc496d1f1033429bbd57f101472132ee7eaaf9f5e0a7fae1 LICENSE
+"
+RAMDISK_FILES="LICENCE.mediatek LICENSE.wireless-regdb mediatek/mt7663_n9_rebb.bin mediatek/mt7663_n9_v3.bin mediatek/mt7663pr2h.bin mediatek/mt7663pr2h_rebb.bin mediatek/mt8183/scp.img regulatory.db regulatory.db.p7s"
 
 # What an overlay may change. The build's identity is fixed, so a build is reproducible; it is what
 # `uname -v` says, so move the timestamp on whenever the kernel changes.
@@ -53,7 +64,7 @@ WANT_FILES=("$HERE/config.want")
 LOCALVERSION=${LOCALVERSION:--athena}
 KBUILD_BUILD_USER=${KBUILD_BUILD_USER:-builder}
 KBUILD_BUILD_HOST=${KBUILD_BUILD_HOST:-athena-build}
-KBUILD_BUILD_TIMESTAMP=${KBUILD_BUILD_TIMESTAMP:-2026-12-22 00:00:00 UTC}
+KBUILD_BUILD_TIMESTAMP=${KBUILD_BUILD_TIMESTAMP:-2026-12-23 12:00:00 UTC}
 KBUILD_BUILD_VERSION=${KBUILD_BUILD_VERSION:-1}
 # Set (MCDI_CPUS not off): pack.py leaves cpuidle.off=1 off the command line.
 CPUIDLE=${MCDI_CPUS:+1}
@@ -110,11 +121,20 @@ FWDIR=$CACHE/linux-firmware-$FW_TAG
 echo "$FW_FILES" | while read -r sha path; do
 	if [ -n "$path" ]; then fetch "$FW_URL/$path?h=$FW_TAG" "$FWDIR/$path" "$sha"; fi
 done
+REGDBDIR=$CACHE/wireless-regdb-$REGDB_TAG
+echo "$REGDB_FILES" | while read -r sha path; do
+	if [ -n "$path" ]; then fetch "$REGDB_URL/$path?h=$REGDB_TAG" "$REGDBDIR/$path" "$sha"; fi
+done
 STAGE=$WORK/ramdisk-firmware
 rm -rf "$STAGE"
 install -D -m 644 "$FWDIR/LICENSES/LICENCE.mediatek" "$STAGE/LICENCE.mediatek"
+install -D -m 644 "$REGDBDIR/LICENSE" "$STAGE/LICENSE.wireless-regdb"
 for f in $RAMDISK_FILES; do
-	[ "$f" = LICENCE.mediatek ] || install -D -m 644 "$FWDIR/$f" "$STAGE/$f"
+	case $f in
+	LICENCE.mediatek|LICENSE.wireless-regdb) ;;
+	regulatory.db*) install -D -m 644 "$REGDBDIR/$f" "$STAGE/$f" ;;
+	*) install -D -m 644 "$FWDIR/$f" "$STAGE/$f" ;;
+	esac
 done
 ramdisk_hook "$STAGE"
 
