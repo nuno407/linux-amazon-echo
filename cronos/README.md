@@ -134,6 +134,9 @@ DAIs before registering. The PMIC's VA rail stays on for its analog blocks.
 Leave `clk_ignore_unused` and `pd_ignore_unused` off the boot command line.
 `../common/patches/mtk-drm-generic-comp-driver.py` binds the dither and UFOE blocks
 driven by mediatek-drm so the domain controller can finish `sync_state()`.
+`../athena/patches/mtk-ovl-irq-off.py` clears the overlay interrupt left by the
+boot loader before Linux requests the line. An interrupt during CRTC setup
+reached `mtk_crtc_ddp_config` with a NULL state on a test boot at 2.515 s.
 
 Lines that stay, each with its cause:
 

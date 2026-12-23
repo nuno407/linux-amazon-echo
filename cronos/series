@@ -21,6 +21,8 @@ sh "$PUB/patches/0017-display-handover-iommu.sh"
 # The display blocks mediatek-drm drives itself (the dither, UFOE) bound to a driver, so the power domain
 # controller sees every consumer probed and stops holding the unused domains on
 python3 "$PUB/../common/patches/mtk-drm-generic-comp-driver.py" "$KTREE"
+# LK can leave the overlay's frame interrupt live before drm_mode_config_reset.
+python3 "$PUB/../athena/patches/mtk-ovl-irq-off.py" "$KTREE"
 # A VBUS supply and a MIPI TX calibration cell looked for only where the device tree names one
 apply "$PUB/patches/0021-usb-phy-generic-vbus-supply.patch"
 apply "$PUB/patches/0022-phy-mtk-mipi-dsi-optional-calibration.patch"

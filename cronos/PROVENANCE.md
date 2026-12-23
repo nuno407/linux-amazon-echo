@@ -30,6 +30,8 @@ MIPI TX drivers. The fixed impedance codes are described in Amazon's
 component driver is our own, based on the compatible table in mainline's
 `mtk_drm_drv.c`. The sound routes moved from `mt8163-cronos.c` into the board
 device tree. The VA rail follows the MT6323 binding in mainline's `mt6323.dtsi`.
+The overlay IRQ initialization reuses our `../athena/patches/mtk-ovl-irq-off.py`
+from the same tree (see athena's provenance).
 
 | Patch | Category | Reference |
 | --- | --- | --- |
