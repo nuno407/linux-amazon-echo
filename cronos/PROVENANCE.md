@@ -24,6 +24,8 @@ Every copied file, its origin and its sha256 are listed in [../SOURCES.md](../SO
 
 ## patches/
 
+`0023` is our own, after mainline's `drivers/clk/mediatek/clk-mt8173-mm.c`, where
+`mm_disp_pwm026m`'s parent is `pwm_sel`.
 `0021` and `0022` are our own changes to Linux 7.4's generic USB PHY and MediaTek
 MIPI TX drivers. The fixed impedance codes are described in Amazon's
 `drivers/misc/mediatek/video/mt8163/dispsys/ddp_dsi.c`. The shared display

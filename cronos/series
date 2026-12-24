@@ -8,6 +8,8 @@ apply "$PUB/patches/0000-mt8163-linux-7.4.patch"
 apply "$PUB/patches/0001-mt8163-dtsi-thermal-include.patch"
 apply "$PUB/patches/0003-phy-mtk-mipi-dsi-mt8163-determine-rate.patch"
 apply "$PUB/patches/0004-clk-mt8163-apmixedsys-register-plls-dev.patch"
+# The display PWM's 26 MHz gate under the mux that feeds it, so the backlight's clock is held
+apply "$PUB/patches/0023-clk-mt8163-mm-disp-pwm-parent.patch"
 # The ambient light sensor (JSA1214): the client data its remove and suspend read, and its range written
 # and selectable (in_illuminance_scale), from TECHO5's 6.18 patches (PROVENANCE.md)
 apply "$PUB/patches/0019-jsa1212-clientdata.patch"

@@ -1,0 +1,11 @@
+--- a/drivers/clk/mediatek/clk-mt8163-mmsys.c
++++ b/drivers/clk/mediatek/clk-mt8163-mmsys.c
+@@ -66,7 +66,7 @@
+ 
+ 	/* MM1 */
+ 	GATE_MM1(CLK_MM_DISP_PWM_MM, "mm_disp_pwm0mm", "mm_sel", 0),
+-	GATE_MM1(CLK_MM_DISP_PWM_26M, "mm_disp_pwm026m", "clk26m", 1),
++	GATE_MM1(CLK_MM_DISP_PWM_26M, "mm_disp_pwm026m", "pwm_sel", 1),
+ 	GATE_MM1(CLK_MM_DSI_ENGINE, "mm_dsi0_engine", "mm_sel", 2),
+ 	GATE_MM1(CLK_MM_DSI_DIGITAL, "mm_dsi0_digital", "dsi0_lntc_dsick", 3),
+ 	GATE_MM1(CLK_MM_DPI0_PIXEL, "mm_dpi_pixel", "mm_sel", 4),

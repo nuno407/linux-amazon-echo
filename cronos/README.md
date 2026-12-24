@@ -132,6 +132,11 @@ asking nvmem for it. The sound node carries its three routes and the card waits 
 DAIs before registering. The PMIC's VA rail stays on for its analog blocks.
 
 Leave `clk_ignore_unused` and `pd_ignore_unused` off the boot command line.
+`0023` puts the display PWM's 26 MHz gate (`mm_disp_pwm026m`) under `pwm_sel`, the mux that
+feeds it, as on the MT8173. Under `clk26m` nothing held `pwm_sel`: the kernel gated it with
+the unused clocks, the PWM's registers stopped taking writes (`/sys/kernel/debug/pwm`: a
+requested duty, an actual `0/77 ns`) and the backlight stayed dark behind a panel that was
+drawing.
 `../common/patches/mtk-drm-generic-comp-driver.py` binds the dither and UFOE blocks
 driven by mediatek-drm so the domain controller can finish `sync_state()`.
 `../athena/patches/mtk-ovl-irq-off.py` clears the overlay interrupt left by the

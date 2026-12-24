@@ -67,6 +67,7 @@ authors'.
 | `tlv320adcx140-sparse-cache.py` | our own | mainline regmap (`REGCACHE_FLAT_S`, and the warning's own advice) and tlv320adcx140 |
 | `mmc-pwrseq-no-sdio-reset.py` | our own | mainline MMC core (`mmc_rescan_try_freq`, `mmc_power_up`, `mmc_pwrseq_simple`) |
 | `supplies-dts.py` | our own, after the board files | the supplies the board files' device tree notes for the two chips (`board/dts/mt8183-amazon-athena.dts`); the supply names from mainline's tlv320adcx140 and edt-ft5x06 bindings; the touch controller's I/O rail (VSIM1) from switching the PMIC's rails on a unit |
+| `mic-bias-dts.py` | our own, after the board files | the codec node's `Avdd-supply` in the board files' device tree (`board/dts/mt8183-amazon-athena.dts`); `regulator-always-on` from mainline's regulator binding |
 | `mdp3-bind-dma-comps.py` | our own, after mainline | mainline mtk-mdp3 (`mtk-mdp3-core.c`): the MT8195's secondary blocks in `mdp_of_ids`, and `mdp_probe`'s early return for a node that is not the first RDMA's |
 | `../common/patches/mtk-drm-generic-comp-driver.py` | our own | mainline mediatek-drm (`mtk_ddp_comp.c`, `mtk_drm_drv.c`): the blocks `mtk_ddp_comp_init()` sets up itself; the driver core's `sync_state()` and genpd's (`drivers/pmdomain/core.c`) |
 | `sound-wait-dais.py` | our own | mainline ASoC (`snd_soc_find_dai_with_mutex`, `snd_soc_add_pcm_runtime`) |
